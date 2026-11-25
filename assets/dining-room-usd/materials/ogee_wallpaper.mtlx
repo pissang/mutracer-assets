@@ -1,0 +1,417 @@
+<?xml version="1.0"?>
+<!--
+  Ogee wallpaper: a cream trellis of mirrored sine curves on a dusty blue
+  ground, four-petal flowers where the curves cross and touch, a rose with
+  two leaves in each cell and a fine paper grain. The pattern repeats every
+  half UV unit; set Repeats per UV for the wall size. Procedural, CC0.
+-->
+<materialx version="1.39" colorspace="lin_rec709">
+  <nodegraph name="NG_ogee_wallpaper">
+    <input name="ground" type="color3" value="0.35, 0.43, 0.46" uiname="Ground" />
+    <input name="shade_color" type="color3" value="0.2, 0.26, 0.28" uiname="Line shadow" />
+    <input name="line_color" type="color3" value="0.84, 0.78, 0.64" uiname="Trellis" />
+    <input name="gold" type="color3" value="0.58, 0.36, 0.12" uiname="Flower centre" />
+    <input name="rose_light" type="color3" value="0.69, 0.45, 0.37" uiname="Rose" />
+    <input name="rose_dark" type="color3" value="0.47, 0.23, 0.17" uiname="Rose shade" />
+    <input name="leaf_color" type="color3" value="0.16, 0.22, 0.15" uiname="Leaves" />
+    <input name="repeats" type="vector2" value="1, 1" uiname="Repeats per UV" />
+    <input name="line_width" type="float" value="0.0045" uiname="Line half width" />
+
+    <texcoord name="uv" type="vector2">
+    </texcoord>
+    <multiply name="tile_uv" type="vector2">
+      <input name="in1" type="vector2" nodename="uv" />
+      <input name="in2" type="vector2" interfacename="repeats" />
+    </multiply>
+    <modulo name="cell" type="vector2">
+      <input name="in1" type="vector2" nodename="tile_uv" />
+      <input name="in2" type="vector2" value="0.5, 0.5" />
+    </modulo>
+    <extract name="cell_x" type="float">
+      <input name="in" type="vector2" nodename="cell" />
+      <input name="index" type="integer" value="0" />
+    </extract>
+    <extract name="cell_y" type="float">
+      <input name="in" type="vector2" nodename="cell" />
+      <input name="index" type="integer" value="1" />
+    </extract>
+    <multiply name="phase" type="float">
+      <input name="in1" type="float" nodename="cell_y" />
+      <input name="in2" type="float" value="6.283185307" />
+    </multiply>
+    <sin name="sine" type="float">
+      <input name="in" type="float" nodename="phase" />
+    </sin>
+    <cos name="cosine" type="float">
+      <input name="in" type="float" nodename="phase" />
+    </cos>
+    <multiply name="swing" type="float">
+      <input name="in1" type="float" nodename="sine" />
+      <input name="in2" type="float" value="0.25" />
+    </multiply>
+    <abs name="abs_swing" type="float">
+      <input name="in" type="float" nodename="swing" />
+    </abs>
+    <subtract name="off_a" type="float">
+      <input name="in1" type="float" nodename="cell_x" />
+      <input name="in2" type="float" nodename="abs_swing" />
+    </subtract>
+    <abs name="dist_a" type="float">
+      <input name="in" type="float" nodename="off_a" />
+    </abs>
+    <subtract name="curve_b" type="float">
+      <input name="in1" type="float" value="0.5" />
+      <input name="in2" type="float" nodename="abs_swing" />
+    </subtract>
+    <subtract name="off_b" type="float">
+      <input name="in1" type="float" nodename="cell_x" />
+      <input name="in2" type="float" nodename="curve_b" />
+    </subtract>
+    <abs name="dist_b" type="float">
+      <input name="in" type="float" nodename="off_b" />
+    </abs>
+    <min name="dist_h" type="float">
+      <input name="in1" type="float" nodename="dist_a" />
+      <input name="in2" type="float" nodename="dist_b" />
+    </min>
+    <multiply name="slope" type="float">
+      <input name="in1" type="float" nodename="cosine" />
+      <input name="in2" type="float" value="1.570796327" />
+    </multiply>
+    <multiply name="slope2" type="float">
+      <input name="in1" type="float" nodename="slope" />
+      <input name="in2" type="float" nodename="slope" />
+    </multiply>
+    <add name="stretch2" type="float">
+      <input name="in1" type="float" nodename="slope2" />
+      <input name="in2" type="float" value="1" />
+    </add>
+    <sqrt name="stretch" type="float">
+      <input name="in" type="float" nodename="stretch2" />
+    </sqrt>
+    <divide name="dist" type="float">
+      <input name="in1" type="float" nodename="dist_h" />
+      <input name="in2" type="float" nodename="stretch" />
+    </divide>
+    <add name="line_soft" type="float">
+      <input name="in1" type="float" interfacename="line_width" />
+      <input name="in2" type="float" value="0.003" />
+    </add>
+    <smoothstep name="line_edge" type="float">
+      <input name="in" type="float" nodename="dist" />
+      <input name="low" type="float" interfacename="line_width" />
+      <input name="high" type="float" nodename="line_soft" />
+    </smoothstep>
+    <subtract name="line" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="line_edge" />
+    </subtract>
+    <smoothstep name="shade_edge" type="float">
+      <input name="in" type="float" nodename="dist" />
+      <input name="low" type="float" value="0.006" />
+      <input name="high" type="float" value="0.012" />
+    </smoothstep>
+    <subtract name="shade" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="shade_edge" />
+    </subtract>
+    <subtract name="centred" type="vector2">
+      <input name="in1" type="vector2" nodename="cell" />
+      <input name="in2" type="vector2" value="0.25, 0.25" />
+    </subtract>
+    <abs name="mirror" type="vector2">
+      <input name="in" type="vector2" nodename="centred" />
+    </abs>
+    <subtract name="to_crossing" type="vector2">
+      <input name="in1" type="vector2" value="0.25, 0.25" />
+      <input name="in2" type="vector2" nodename="mirror" />
+    </subtract>
+    <subtract name="to_rose" type="vector2">
+      <input name="in1" type="vector2" nodename="mirror" />
+      <input name="in2" type="vector2" value="0, 0.25" />
+    </subtract>
+    <subtract name="to_lens" type="vector2">
+      <input name="in1" type="vector2" nodename="mirror" />
+      <input name="in2" type="vector2" value="0.25, 0" />
+    </subtract>
+    <extract name="cross_flower_x" type="float">
+      <input name="in" type="vector2" nodename="to_crossing" />
+      <input name="index" type="integer" value="0" />
+    </extract>
+    <extract name="cross_flower_y" type="float">
+      <input name="in" type="vector2" nodename="to_crossing" />
+      <input name="index" type="integer" value="1" />
+    </extract>
+    <multiply name="cross_flower_x2" type="float">
+      <input name="in1" type="float" nodename="cross_flower_x" />
+      <input name="in2" type="float" nodename="cross_flower_x" />
+    </multiply>
+    <multiply name="cross_flower_y2" type="float">
+      <input name="in1" type="float" nodename="cross_flower_y" />
+      <input name="in2" type="float" nodename="cross_flower_y" />
+    </multiply>
+    <add name="cross_flower_rho2" type="float">
+      <input name="in1" type="float" nodename="cross_flower_x2" />
+      <input name="in2" type="float" nodename="cross_flower_y2" />
+    </add>
+    <add name="cross_flower_rho2_safe" type="float">
+      <input name="in1" type="float" nodename="cross_flower_rho2" />
+      <input name="in2" type="float" value="1e-06" />
+    </add>
+    <sqrt name="cross_flower_rho" type="float">
+      <input name="in" type="float" nodename="cross_flower_rho2_safe" />
+    </sqrt>
+    <subtract name="cross_flower_diff" type="float">
+      <input name="in1" type="float" nodename="cross_flower_x2" />
+      <input name="in2" type="float" nodename="cross_flower_y2" />
+    </subtract>
+    <divide name="cross_flower_cos2" type="float">
+      <input name="in1" type="float" nodename="cross_flower_diff" />
+      <input name="in2" type="float" nodename="cross_flower_rho2_safe" />
+    </divide>
+    <abs name="cross_flower_abs_cos2" type="float">
+      <input name="in" type="float" nodename="cross_flower_cos2" />
+    </abs>
+    <multiply name="cross_flower_lobe" type="float">
+      <input name="in1" type="float" nodename="cross_flower_abs_cos2" />
+      <input name="in2" type="float" value="0.015300000000000001" />
+    </multiply>
+    <add name="cross_flower_limit" type="float">
+      <input name="in1" type="float" nodename="cross_flower_lobe" />
+      <input name="in2" type="float" value="0.0187" />
+    </add>
+    <subtract name="cross_flower_gap" type="float">
+      <input name="in1" type="float" nodename="cross_flower_rho" />
+      <input name="in2" type="float" nodename="cross_flower_limit" />
+    </subtract>
+    <smoothstep name="cross_flower_edge" type="float">
+      <input name="in" type="float" nodename="cross_flower_gap" />
+      <input name="low" type="float" value="-0.002" />
+      <input name="high" type="float" value="0" />
+    </smoothstep>
+    <subtract name="cross_flower_petals" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="cross_flower_edge" />
+    </subtract>
+    <smoothstep name="cross_flower_centre_edge" type="float">
+      <input name="in" type="float" nodename="cross_flower_rho" />
+      <input name="low" type="float" value="0.00838" />
+      <input name="high" type="float" value="0.01088" />
+    </smoothstep>
+    <subtract name="cross_flower_centre_mask" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="cross_flower_centre_edge" />
+    </subtract>
+    <extract name="touch_flower_x" type="float">
+      <input name="in" type="vector2" nodename="mirror" />
+      <input name="index" type="integer" value="0" />
+    </extract>
+    <extract name="touch_flower_y" type="float">
+      <input name="in" type="vector2" nodename="mirror" />
+      <input name="index" type="integer" value="1" />
+    </extract>
+    <multiply name="touch_flower_x2" type="float">
+      <input name="in1" type="float" nodename="touch_flower_x" />
+      <input name="in2" type="float" nodename="touch_flower_x" />
+    </multiply>
+    <multiply name="touch_flower_y2" type="float">
+      <input name="in1" type="float" nodename="touch_flower_y" />
+      <input name="in2" type="float" nodename="touch_flower_y" />
+    </multiply>
+    <add name="touch_flower_rho2" type="float">
+      <input name="in1" type="float" nodename="touch_flower_x2" />
+      <input name="in2" type="float" nodename="touch_flower_y2" />
+    </add>
+    <add name="touch_flower_rho2_safe" type="float">
+      <input name="in1" type="float" nodename="touch_flower_rho2" />
+      <input name="in2" type="float" value="1e-06" />
+    </add>
+    <sqrt name="touch_flower_rho" type="float">
+      <input name="in" type="float" nodename="touch_flower_rho2_safe" />
+    </sqrt>
+    <subtract name="touch_flower_diff" type="float">
+      <input name="in1" type="float" nodename="touch_flower_x2" />
+      <input name="in2" type="float" nodename="touch_flower_y2" />
+    </subtract>
+    <divide name="touch_flower_cos2" type="float">
+      <input name="in1" type="float" nodename="touch_flower_diff" />
+      <input name="in2" type="float" nodename="touch_flower_rho2_safe" />
+    </divide>
+    <abs name="touch_flower_abs_cos2" type="float">
+      <input name="in" type="float" nodename="touch_flower_cos2" />
+    </abs>
+    <multiply name="touch_flower_lobe" type="float">
+      <input name="in1" type="float" nodename="touch_flower_abs_cos2" />
+      <input name="in2" type="float" value="0.0117" />
+    </multiply>
+    <add name="touch_flower_limit" type="float">
+      <input name="in1" type="float" nodename="touch_flower_lobe" />
+      <input name="in2" type="float" value="0.0143" />
+    </add>
+    <subtract name="touch_flower_gap" type="float">
+      <input name="in1" type="float" nodename="touch_flower_rho" />
+      <input name="in2" type="float" nodename="touch_flower_limit" />
+    </subtract>
+    <smoothstep name="touch_flower_edge" type="float">
+      <input name="in" type="float" nodename="touch_flower_gap" />
+      <input name="low" type="float" value="-0.002" />
+      <input name="high" type="float" value="0" />
+    </smoothstep>
+    <subtract name="touch_flower_petals" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="touch_flower_edge" />
+    </subtract>
+    <smoothstep name="touch_flower_centre_edge" type="float">
+      <input name="in" type="float" nodename="touch_flower_rho" />
+      <input name="low" type="float" value="0.005819999999999999" />
+      <input name="high" type="float" value="0.00832" />
+    </smoothstep>
+    <subtract name="touch_flower_centre_mask" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="touch_flower_centre_edge" />
+    </subtract>
+    <dotproduct name="lens_dot" type="float">
+      <input name="in1" type="vector2" nodename="to_lens" />
+      <input name="in2" type="vector2" nodename="to_lens" />
+    </dotproduct>
+    <sqrt name="lens_len" type="float">
+      <input name="in" type="float" nodename="lens_dot" />
+    </sqrt>
+    <smoothstep name="lens_dot_edge" type="float">
+      <input name="in" type="float" nodename="lens_len" />
+      <input name="low" type="float" value="0.0045000000000000005" />
+      <input name="high" type="float" value="0.007" />
+    </smoothstep>
+    <subtract name="lens_dot_mask" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="lens_dot_edge" />
+    </subtract>
+    <dotproduct name="rose_dot" type="float">
+      <input name="in1" type="vector2" nodename="to_rose" />
+      <input name="in2" type="vector2" nodename="to_rose" />
+    </dotproduct>
+    <sqrt name="rose_len" type="float">
+      <input name="in" type="float" nodename="rose_dot" />
+    </sqrt>
+    <smoothstep name="rose_disc_edge" type="float">
+      <input name="in" type="float" nodename="rose_len" />
+      <input name="low" type="float" value="0.042499999999999996" />
+      <input name="high" type="float" value="0.045" />
+    </smoothstep>
+    <subtract name="rose_disc_mask" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="rose_disc_edge" />
+    </subtract>
+    <multiply name="rose_ring_phase" type="float">
+      <input name="in1" type="float" nodename="rose_len" />
+      <input name="in2" type="float" value="220" />
+    </multiply>
+    <sin name="rose_rings" type="float">
+      <input name="in" type="float" nodename="rose_ring_phase" />
+    </sin>
+    <multiply name="rose_ring_half" type="float">
+      <input name="in1" type="float" nodename="rose_rings" />
+      <input name="in2" type="float" value="0.5" />
+    </multiply>
+    <add name="rose_ring_mix" type="float">
+      <input name="in1" type="float" nodename="rose_ring_half" />
+      <input name="in2" type="float" value="0.5" />
+    </add>
+    <mix name="rose_color" type="color3">
+      <input name="fg" type="color3" interfacename="rose_dark" />
+      <input name="bg" type="color3" interfacename="rose_light" />
+      <input name="mix" type="float" nodename="rose_ring_mix" />
+    </mix>
+    <subtract name="leaf_offset" type="vector2">
+      <input name="in1" type="vector2" nodename="to_rose" />
+      <input name="in2" type="vector2" value="0.045, -0.02" />
+    </subtract>
+    <multiply name="leaf_space" type="vector2">
+      <input name="in1" type="vector2" nodename="leaf_offset" />
+      <input name="in2" type="vector2" value="1, 2.4" />
+    </multiply>
+    <dotproduct name="leaf_dot" type="float">
+      <input name="in1" type="vector2" nodename="leaf_space" />
+      <input name="in2" type="vector2" nodename="leaf_space" />
+    </dotproduct>
+    <sqrt name="leaf_len" type="float">
+      <input name="in" type="float" nodename="leaf_dot" />
+    </sqrt>
+    <smoothstep name="leaf_edge" type="float">
+      <input name="in" type="float" nodename="leaf_len" />
+      <input name="low" type="float" value="0.0275" />
+      <input name="high" type="float" value="0.03" />
+    </smoothstep>
+    <subtract name="leaf_mask" type="float">
+      <input name="in1" type="float" value="1" />
+      <input name="in2" type="float" nodename="leaf_edge" />
+    </subtract>
+    <multiply name="grain_uv" type="vector2">
+      <input name="in1" type="vector2" nodename="tile_uv" />
+      <input name="in2" type="vector2" value="260, 260" />
+    </multiply>
+    <noise2d name="grain" type="float">
+      <input name="texcoord" type="vector2" nodename="grain_uv" />
+      <input name="amplitude" type="float" value="0.05" />
+      <input name="pivot" type="float" value="1" />
+    </noise2d>
+    <mix name="with_shade" type="color3">
+      <input name="fg" type="color3" interfacename="shade_color" />
+      <input name="bg" type="color3" interfacename="ground" />
+      <input name="mix" type="float" nodename="shade" />
+    </mix>
+    <mix name="with_line" type="color3">
+      <input name="fg" type="color3" interfacename="line_color" />
+      <input name="bg" type="color3" nodename="with_shade" />
+      <input name="mix" type="float" nodename="line" />
+    </mix>
+    <mix name="with_leaf" type="color3">
+      <input name="fg" type="color3" interfacename="leaf_color" />
+      <input name="bg" type="color3" nodename="with_line" />
+      <input name="mix" type="float" nodename="leaf_mask" />
+    </mix>
+    <mix name="with_rose" type="color3">
+      <input name="fg" type="color3" nodename="rose_color" />
+      <input name="bg" type="color3" nodename="with_leaf" />
+      <input name="mix" type="float" nodename="rose_disc_mask" />
+    </mix>
+    <mix name="with_lens" type="color3">
+      <input name="fg" type="color3" interfacename="line_color" />
+      <input name="bg" type="color3" nodename="with_rose" />
+      <input name="mix" type="float" nodename="lens_dot_mask" />
+    </mix>
+    <mix name="with_cross" type="color3">
+      <input name="fg" type="color3" interfacename="line_color" />
+      <input name="bg" type="color3" nodename="with_lens" />
+      <input name="mix" type="float" nodename="cross_flower_petals" />
+    </mix>
+    <mix name="with_cross_centre" type="color3">
+      <input name="fg" type="color3" interfacename="gold" />
+      <input name="bg" type="color3" nodename="with_cross" />
+      <input name="mix" type="float" nodename="cross_flower_centre_mask" />
+    </mix>
+    <mix name="with_touch" type="color3">
+      <input name="fg" type="color3" interfacename="line_color" />
+      <input name="bg" type="color3" nodename="with_cross_centre" />
+      <input name="mix" type="float" nodename="touch_flower_petals" />
+    </mix>
+    <mix name="with_touch_centre" type="color3">
+      <input name="fg" type="color3" interfacename="gold" />
+      <input name="bg" type="color3" nodename="with_touch" />
+      <input name="mix" type="float" nodename="touch_flower_centre_mask" />
+    </mix>
+    <multiply name="paper" type="color3">
+      <input name="in1" type="color3" nodename="with_touch_centre" />
+      <input name="in2" type="float" nodename="grain" />
+    </multiply>
+    <output name="base_color_out" type="color3" nodename="paper" />
+  </nodegraph>
+  <open_pbr_surface name="SR_ogee_wallpaper" type="surfaceshader">
+    <input name="base_color" type="color3" nodegraph="NG_ogee_wallpaper" output="base_color_out" />
+    <input name="specular_weight" type="float" value="0.4" />
+    <input name="specular_roughness" type="float" value="0.7" />
+  </open_pbr_surface>
+  <surfacematerial name="Ogee_Wallpaper" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="SR_ogee_wallpaper" />
+  </surfacematerial>
+</materialx>

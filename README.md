@@ -56,6 +56,12 @@ unlit materials, OpenPBR metadata and light radii into the file, merges the
 foliage per material and writes the night sky to a `sky.hdr` beside it. Its
 preset also stores ACES tone mapping and bloom.
 
+Dining Room (OpenUSD) is an original CC0 scene by Yi Shen in `assets/dining-room-usd/`:
+a USD stage with MaterialX materials, a sampled camera, a sun and a sky, for
+`mutracer import-usd`. It is not a viewer GLB and is not in `catalog.json`,
+`models.json` or `presets.json`. `sources/dining-table/` holds the shot module and MaterialX
+documents it comes from; regenerate it with `scripts/export-dining-usd/` (see the asset's README).
+
 Import one model with `--model ID_OR_URL_OR_UID`. Downloads and rendering are serial.
 Completed models are checkpointed; re-running reuses cached GLBs and matching
 previews. `--refresh` downloads and renders again. Defaults are 720 × 405 with WebP quality 80%,

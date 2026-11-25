@@ -1,0 +1,1005 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    doc = "Dining room with a flower vase, place settings and sunlit window, exported from the MuTracer dining-table shot module. Y up, metres, 24 fps, 120 frames. CC0 1.0 (Yi Shen)."
+    endTimeCode = 119
+    framesPerSecond = 24
+    metersPerUnit = 1
+    startTimeCode = 0
+    subLayers = [
+        @./dining-room.geometry.usdc@
+    ]
+    timeCodesPerSecond = 24
+    upAxis = "Y"
+)
+
+def Xform "World" (
+    kind = "assembly"
+)
+{
+    def Scope "Looks"
+    {
+        def Material "OakVarnish"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/OakVarnish/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/oak_varnish.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "OgeeWallpaper"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/OgeeWallpaper/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/ogee_wallpaper.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "WalnutVarnish"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/WalnutVarnish/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/walnut_varnish.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "HerringboneTweed"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/HerringboneTweed/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/herringbone_tweed.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "TableclothTartan"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/TableclothTartan/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/tablecloth_tartan.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "CrackleGlaze"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/CrackleGlaze/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/crackle_glaze.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "Marble"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/Marble/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/marble.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "CandleWax"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/CandleWax/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/candle_wax.mtlx@
+                token outputs:surface
+            }
+        }
+
+        def Material "Plaster"
+        {
+            token outputs:surface.connect = </World/Looks/Plaster/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.7912979, 0.7454042, 0.65837485)
+                float inputs:specular_roughness = 0.92
+                token outputs:surface
+            }
+        }
+
+        def Material "Paint"
+        {
+            token outputs:surface.connect = </World/Looks/Paint/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.8879231, 0.8713671, 0.82278574)
+                float inputs:coat_darkening = 0
+                float inputs:coat_ior = 1.5
+                float inputs:coat_weight = 0.3
+                float inputs:specular_roughness = 0.35
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth1"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth1/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.19461784, 0.027320892, 0.017641954)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth2"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth2/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.02842604, 0.06847817, 0.10224173)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth3"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth3/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.58407843, 0.45641103, 0.2541521)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth4"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth4/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.048171826, 0.10224173, 0.04231141)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth5"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth5/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.80695224, 0.7454042, 0.60382736)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth6"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth6/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.2541521, 0.14412847, 0.04231141)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth7"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth7/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.017641954, 0.029556835, 0.045186203)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "BookCloth8"
+        {
+            token outputs:surface.connect = </World/Looks/BookCloth8/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.462077, 0.08437621, 0.04231141)
+                float inputs:specular_roughness = 0.75
+                token outputs:surface
+            }
+        }
+
+        def Material "CeramicMatte"
+        {
+            token outputs:surface.connect = </World/Looks/CeramicMatte/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.838799, 0.7912979, 0.7011019)
+                float inputs:coat_darkening = 0
+                float inputs:coat_ior = 1.5
+                float inputs:coat_weight = 0.2
+                float inputs:specular_roughness = 0.55
+                token outputs:surface
+            }
+        }
+
+        def Material "Terracotta"
+        {
+            token outputs:surface.connect = </World/Looks/Terracotta/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.43415365, 0.116970666, 0.045186203)
+                float inputs:specular_roughness = 0.85
+                token outputs:surface
+            }
+        }
+
+        def Material "LeafGreen"
+        {
+            token outputs:surface.connect = </World/Looks/LeafGreen/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.038204372, 0.11953843, 0.023153367)
+                bool inputs:double_sided = 1
+                float inputs:specular_roughness = 0.45
+                token outputs:surface
+            }
+        }
+
+        def Material "PrintBlue"
+        {
+            token outputs:surface.connect = </World/Looks/PrintBlue/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.048171826, 0.10224173, 0.14412847)
+                float inputs:specular_roughness = 0.9
+                token outputs:surface
+            }
+        }
+
+        def Material "PrintOchre"
+        {
+            token outputs:surface.connect = </World/Looks/PrintOchre/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.47932017, 0.2541521, 0.08437621)
+                float inputs:specular_roughness = 0.9
+                token outputs:surface
+            }
+        }
+
+        def Material "Cord"
+        {
+            token outputs:surface.connect = </World/Looks/Cord/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.023153367, 0.019382361, 0.015996294)
+                float inputs:specular_roughness = 0.7
+                token outputs:surface
+            }
+        }
+
+        def Material "LampBulb"
+        {
+            token outputs:surface.connect = </World/Looks/LampBulb/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (1, 1, 1)
+                float inputs:transmission_weight = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "Brass"
+        {
+            token outputs:surface.connect = </World/Looks/Brass/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.7454042, 0.45641103, 0.14412847)
+                float inputs:base_metalness = 1
+                float inputs:specular_roughness = 0.22
+                token outputs:surface
+            }
+        }
+
+        def Material "SheerCurtain"
+        {
+            token outputs:surface.connect = </World/Looks/SheerCurtain/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.9646863, 0.9386857, 0.8879231)
+                bool inputs:double_sided = 1
+                float inputs:fuzz_roughness = 1
+                float inputs:fuzz_weight = 0.5
+                float inputs:geometry_opacity = 0.45
+                float inputs:specular_roughness = 0.8
+                token outputs:surface
+            }
+        }
+
+        def Material "Porcelain"
+        {
+            token outputs:surface.connect = </World/Looks/Porcelain/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.92158186, 0.9046612, 0.8631572)
+                float inputs:coat_darkening = 0
+                float inputs:coat_ior = 1.5
+                float inputs:coat_roughness = 0.03
+                float inputs:coat_weight = 1
+                token outputs:surface
+            }
+        }
+
+        def Material "NapkinCloth"
+        {
+            token outputs:surface.connect = </World/Looks/NapkinCloth/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.8713671, 0.838799, 0.7605245)
+                float inputs:fuzz_weight = 0.6
+                float inputs:specular_roughness = 0.85
+                token outputs:surface
+            }
+        }
+
+        def Material "Steel"
+        {
+            token outputs:surface.connect = </World/Looks/Steel/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.67244315, 0.67244315, 0.65837485)
+                float inputs:base_metalness = 1
+                float inputs:specular_roughness = 0.12
+                token outputs:surface
+            }
+        }
+
+        def Material "Glass"
+        {
+            token outputs:surface.connect = </World/Looks/Glass/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (1, 1, 1)
+                float inputs:specular_roughness = 0
+                float inputs:transmission_weight = 1
+                token outputs:surface
+            }
+        }
+
+        def Material "Wine"
+        {
+            token outputs:surface.connect = </World/Looks/Wine/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (1, 1, 1)
+                float inputs:specular_ior = 1.34
+                float inputs:specular_roughness = 0
+                color3f inputs:transmission_color = (0.4, 0.01, 0.035)
+                float inputs:transmission_depth = 0.006
+                float inputs:transmission_weight = 1
+                token outputs:surface
+            }
+        }
+
+        def Material "Juice"
+        {
+            token outputs:surface.connect = </World/Looks/Juice/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (1, 1, 1)
+                float inputs:specular_ior = 1.35
+                float inputs:specular_roughness = 0
+                color3f inputs:transmission_color = (0.85, 0.2, 0.01)
+                float inputs:transmission_depth = 0.012
+                color3f inputs:transmission_scatter = (0.97, 0.88, 0.6)
+                float inputs:transmission_scatter_anisotropy = 0.4
+                float inputs:transmission_weight = 1
+                token outputs:surface
+            }
+        }
+
+        def Material "Water"
+        {
+            token outputs:surface.connect = </World/Looks/Water/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (1, 1, 1)
+                float inputs:specular_ior = 1.33
+                float inputs:specular_roughness = 0
+                color3f inputs:transmission_color = (0.9, 0.96, 0.97)
+                float inputs:transmission_depth = 0.3
+                color3f inputs:transmission_scatter = (0.5, 0.5, 0.5)
+                float inputs:transmission_weight = 1
+                token outputs:surface
+            }
+        }
+
+        def Material "CushionCloth"
+        {
+            token outputs:surface.connect = </World/Looks/CushionCloth/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.61049557, 0.5332764, 0.40197778)
+                color3f inputs:fuzz_color = (0.9046612, 0.838799, 0.7156935)
+                float inputs:fuzz_weight = 0.7
+                float inputs:specular_roughness = 0.9
+                token outputs:surface
+            }
+        }
+
+        def Material "StemGreen"
+        {
+            token outputs:surface.connect = </World/Looks/StemGreen/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.049706567, 0.14412847, 0.023153367)
+                color3f inputs:fuzz_color = (0.34670407, 0.5394795, 0.19461784)
+                float inputs:fuzz_roughness = 1
+                float inputs:fuzz_weight = 0.3
+                float inputs:specular_roughness = 0.55
+                token outputs:surface
+            }
+        }
+
+        def Material "PetalWhite"
+        {
+            token outputs:surface.connect = </World/Looks/PetalWhite/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.91309863, 0.8631572, 0.80695224)
+                bool inputs:double_sided = 1
+                float inputs:fuzz_roughness = 1
+                float inputs:fuzz_weight = 0.5
+                float inputs:specular_roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "Pollen"
+        {
+            token outputs:surface.connect = </World/Looks/Pollen/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.7454042, 0.3613068, 0.010329823)
+                float inputs:specular_roughness = 0.85
+                token outputs:surface
+            }
+        }
+
+        def Material "PetalPink"
+        {
+            token outputs:surface.connect = </World/Looks/PetalPink/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.7912979, 0.2541521, 0.38132602)
+                bool inputs:double_sided = 1
+                color3f inputs:fuzz_color = (1, 0.67244315, 0.7605245)
+                float inputs:fuzz_roughness = 1
+                float inputs:fuzz_weight = 0.5
+                float inputs:specular_roughness = 0.6
+                token outputs:surface
+            }
+        }
+
+        def Material "Orange"
+        {
+            token outputs:surface.connect = </World/Looks/Orange/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.8713671, 0.20507874, 0.006048833)
+                float inputs:coat_darkening = 0
+                float inputs:coat_ior = 1.5
+                float inputs:coat_roughness = 0.3
+                float inputs:coat_weight = 0.4
+                float inputs:specular_roughness = 0.45
+                token outputs:surface
+            }
+        }
+
+        def Material "Wick"
+        {
+            token outputs:surface.connect = </World/Looks/Wick/OpenPBR.outputs:surface>
+
+            def Shader "OpenPBR"
+            {
+                uniform token info:id = "ND_open_pbr_surface_surfaceshader"
+                color3f inputs:base_color = (0.010329823, 0.008023193, 0.006048833)
+                float inputs:specular_roughness = 0.9
+                token outputs:surface
+            }
+        }
+
+        def Material "Painting"
+        {
+            token outputs:mtlx:surface.connect = </World/Looks/Painting/MaterialX.outputs:surface>
+
+            def Shader "MaterialX"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mtlx:sourceAsset = @./materials/painting.mtlx@
+                token outputs:surface
+            }
+        }
+    }
+
+    def Camera "Camera"
+    {
+        float2 clippingRange = (0.05, 100)
+        float focalLength = 0.25643846
+        float focusDistance.timeSamples = {
+            0: 2.4036517,
+            1: 2.377752,
+            2: 2.35193,
+            3: 2.3261983,
+            4: 2.3005705,
+            5: 2.2750587,
+            6: 2.2496755,
+            7: 2.2244327,
+            8: 2.1993413,
+            9: 2.1744125,
+            10: 2.149657,
+            11: 2.1250849,
+            12: 2.1007056,
+            13: 2.0765288,
+            14: 2.0525634,
+            15: 2.0288177,
+            16: 2.0052998,
+            17: 1.9820175,
+            18: 1.958978,
+            19: 1.9361883,
+            20: 1.9136547,
+            21: 1.8913833,
+            22: 1.86938,
+            23: 1.8476498,
+            24: 1.8261979,
+            25: 1.8050288,
+            26: 1.7841468,
+            27: 1.7635558,
+            28: 1.7432592,
+            29: 1.7232603,
+            30: 1.7035621,
+            31: 1.6841671,
+            32: 1.6650777,
+            33: 1.6462959,
+            34: 1.6278232,
+            35: 1.6096613,
+            36: 1.5918114,
+            37: 1.5742743,
+            38: 1.5570508,
+            39: 1.5401413,
+            40: 1.5235461,
+            41: 1.5072652,
+            42: 1.4912986,
+            43: 1.4756457,
+            44: 1.4603059,
+            45: 1.4452788,
+            46: 1.4305632,
+            47: 1.4161583,
+            48: 1.4020627,
+            49: 1.3882751,
+            50: 1.3747942,
+            51: 1.3616182,
+            52: 1.3487455,
+            53: 1.336174,
+            54: 1.3239021,
+            55: 1.3119277,
+            56: 1.3002484,
+            57: 1.2888623,
+            58: 1.277767,
+            59: 1.2669599,
+            60: 1.256439,
+            61: 1.2462013,
+            62: 1.2362446,
+            63: 1.226566,
+            64: 1.217163,
+            65: 1.2080327,
+            66: 1.1991724,
+            67: 1.1905793,
+            68: 1.1822504,
+            69: 1.1741829,
+            70: 1.1663738,
+            71: 1.1588202,
+            72: 1.1515188,
+            73: 1.1444668,
+            74: 1.137661,
+            75: 1.1310982,
+            76: 1.1247753,
+            77: 1.1186892,
+            78: 1.1128364,
+            79: 1.1072137,
+            80: 1.101818,
+            81: 1.0966456,
+            82: 1.0916934,
+            83: 1.0869577,
+            84: 1.0824351,
+            85: 1.0781221,
+            86: 1.074015,
+            87: 1.0701103,
+            88: 1.066404,
+            89: 1.0628926,
+            90: 1.059572,
+            91: 1.0564384,
+            92: 1.0534877,
+            93: 1.0507158,
+            94: 1.0481186,
+            95: 1.0456917,
+            96: 1.0434307,
+            97: 1.0413312,
+            98: 1.0393883,
+            99: 1.0375975,
+            100: 1.0359538,
+            101: 1.0344522,
+            102: 1.0330875,
+            103: 1.0318544,
+            104: 1.0307473,
+            105: 1.0297607,
+            106: 1.0288886,
+            107: 1.0281252,
+            108: 1.0274639,
+            109: 1.0268985,
+            110: 1.0264224,
+            111: 1.0260286,
+            112: 1.0257101,
+            113: 1.0254595,
+            114: 1.0252693,
+            115: 1.0251316,
+            116: 1.0250384,
+            117: 1.0249813,
+            118: 1.0249516,
+            119: 1.0249406,
+        }
+        float fStop.timeSamples = {
+            0: 5.078496,
+            1: 5.0314136,
+            2: 4.9845843,
+            3: 4.9380193,
+            4: 4.891728,
+            5: 4.8457203,
+            6: 4.800006,
+            7: 4.7545943,
+            8: 4.709493,
+            9: 4.664712,
+            10: 4.620258,
+            11: 4.576139,
+            12: 4.532362,
+            13: 4.4889345,
+            14: 4.4458632,
+            15: 4.4031534,
+            16: 4.360812,
+            17: 4.3188443,
+            18: 4.277256,
+            19: 4.236051,
+            20: 4.1952353,
+            21: 4.154813,
+            22: 4.114788,
+            23: 4.0751643,
+            24: 4.0359454,
+            25: 3.9971352,
+            26: 3.9587364,
+            27: 3.920752,
+            28: 3.883185,
+            29: 3.8460371,
+            30: 3.8093112,
+            31: 3.773009,
+            32: 3.7371323,
+            33: 3.701683,
+            34: 3.666662,
+            35: 3.632071,
+            36: 3.5979106,
+            37: 3.564182,
+            38: 3.530886,
+            39: 3.4980228,
+            40: 3.465593,
+            41: 3.433597,
+            42: 3.4020345,
+            43: 3.3709059,
+            44: 3.340211,
+            45: 3.3099492,
+            46: 3.2801204,
+            47: 3.250724,
+            48: 3.2217598,
+            49: 3.1932266,
+            50: 3.1651237,
+            51: 3.1374507,
+            52: 3.1102061,
+            53: 3.0833893,
+            54: 3.056999,
+            55: 3.031034,
+            56: 3.0054934,
+            57: 2.9803758,
+            58: 2.95568,
+            59: 2.931404,
+            60: 2.9075475,
+            61: 2.8841083,
+            62: 2.8610854,
+            63: 2.838477,
+            64: 2.8162818,
+            65: 2.7944982,
+            66: 2.7731247,
+            67: 2.7521598,
+            68: 2.731602,
+            69: 2.7114499,
+            70: 2.691702,
+            71: 2.6723564,
+            72: 2.6534119,
+            73: 2.634867,
+            74: 2.6167202,
+            75: 2.5989704,
+            76: 2.5816157,
+            77: 2.564655,
+            78: 2.5480871,
+            79: 2.5319107,
+            80: 2.5161242,
+            81: 2.5007267,
+            82: 2.4857173,
+            83: 2.4710944,
+            84: 2.4568572,
+            85: 2.4430048,
+            86: 2.4295363,
+            87: 2.416451,
+            88: 2.403748,
+            89: 2.3914266,
+            90: 2.3794863,
+            91: 2.3679266,
+            92: 2.3567472,
+            93: 2.3459473,
+            94: 2.3355272,
+            95: 2.3254867,
+            96: 2.3158255,
+            97: 2.306544,
+            98: 2.2976422,
+            99: 2.2891207,
+            100: 2.2809794,
+            101: 2.2732193,
+            102: 2.265841,
+            103: 2.2588453,
+            104: 2.2522333,
+            105: 2.2460058,
+            106: 2.2401643,
+            107: 2.2347102,
+            108: 2.2296448,
+            109: 2.22497,
+            110: 2.2206879,
+            111: 2.2168002,
+            112: 2.2133093,
+            113: 2.2102177,
+            114: 2.2075279,
+            115: 2.2052429,
+            116: 2.2033653,
+            117: 2.2018988,
+            118: 2.2008464,
+            119: 2.2002122,
+        }
+        float horizontalAperture = 0.35
+        token projection = "perspective"
+        float verticalAperture = 0.196875
+        matrix4d xformOp:transform.timeSamples = {
+            0: ( (0.9952839746502649, 1.734723475976807e-18, -0.09700417415952187, 0), (-0.015485019354576818, 0.9871765106718448, -0.1588796744500367, 0), (0.09576024216740073, 0.1596325053921076, 0.9825209612228533, 0), (0.19684947010491421, 1.3341777450061263, 1.6005213913164869, 1) ),
+            1: ( (0.9959602289577838, 8.673617379884035e-19, -0.08979544718057211, 0), (-0.014341387395441354, 0.9871636941776597, -0.15906654426713931, 0), (0.08864280535910848, 0.15971174314218697, 0.9831757788719936, 0), (0.17380212826989017, 1.3299714690224615, 1.5790605972282106, 1) ),
+            2: ( (0.996589003488337, -8.673617379884035e-19, -0.08252489397826208, 0), (-0.013186785433896082, 0.9871507697929971, -0.1592465584777691, 0), (0.0814645126177269, 0.15979160709215348, 0.9837836019607478, 0), (0.15095779934704198, 1.325772863494702, 1.5575506998569018, 1) ),
+            3: ( (0.9971688034963367, -2.6020852139652106e-18, -0.07519559384487959, 0), (-0.012021674978643225, 0.987137742342683, -0.1594194372506017, 0), (0.07422840874215178, 0.15987206648627106, 0.9843429614179284, 0), (0.12832901761097296, 1.3215840602945501, 1.5360042509732463, 1) ),
+            4: ( (0.9976982064704815, 0, -0.0678106835652359, 0), (-0.010846528384856096, 0.9871246167203843, -0.15958491121227864, 0), (0.06693759502388075, 0.15995309020032827, 0.9848524596647888, 0), (0.10592770940978877, 1.317407139580569, 1.5144337431610089, 1) ),
+            5: ( (0.9981758652974927, -8.673617379884035e-19, -0.06037335453328513, 0), (-0.009661828466586034, 0.9871113978856103, -0.15974272200948192, 0), (0.05959522638839464, 0.16003464676224444, 0.9853107737294866, 0), (0.08376518716196227, 1.313244128262141, 1.492851590591353, 1) ),
+            6: ( (0.9986005112765887, 0, -0.052886849765662304, 0), (-0.008468068089130372, 0.9870980908606981, -0.15989262285047084, 0), (0.052204508435321824, 0.16011670437267017, 0.9857166582136376, 0), (0.06185214522152964, 1.309096998635872, 1.4712701101914045, 1) ),
+            7: ( (0.998970956977261, 0, -0.04535446081627794, 0), (-0.00726574974181241, 0.9870847007277797, -0.16003437902475517, 0), (0.044768694381505526, 0.16019923092558727, 0.9860689481036433, 0), (0.04019865755881821, 1.304967667190965, 1.449701503261081, 1) ),
+            8: ( (0.9992860989332621, -1.3010426069826053e-18, -0.03777952459656614, 0), (-0.006055385091706696, 0.9870712326257308, -0.1601677683996111, 0), (0.03729108191154666, 0.16028219402890742, 0.9863665614198132, 0), (0.018814177198789236, 1.300857993579663, 1.4281578375898398, 1) ),
+            9: ( (0.9995449201660741, -1.3010426069826053e-18, -0.030165420106415833, 0), (-0.004837494518922099, 0.9870576917471018, -0.16029258189218454, 0), (0.029775009940820427, 0.16036556102506327, 0.9866085016966663, 0), (-0.002292462645620011, 1.2967697797484827, 1.4066510301223714, 1) ),
+            10: ( (0.9997464925315183, -2.168404344971009e-19, -0.02251556508122667, 0), (-0.003612606634132917, 0.9870440833350279, -0.16040862391598962, 0), (0.022223855296369544, 0.16044929901160174, 0.9867938602881818, 0), (-0.023113045812009028, 1.2927047692256386, 1.3851928302193905, 1) ),
+            11: ( (0.9998899788835757, -4.336808689942018e-19, -0.014833412560926478, 0), (-0.002381257779122492, 0.9870304126801213, -0.16051571280064397, 0), (0.014641029321465755, 0.1605333748617696, 0.9869218184921734, 0), (-0.043639968869501555, 1.288664646559722, 1.363794803556639, 1) ),
+            12: ( (0.9999746350499183, 0, -0.007122447387149669, 0), (-0.001143991511175305, 0.9870166851173415, -0.16061368118375566, 0), (0.007029974409987136, 0.16061775524509966, 0.9869916494883937, 0), (-0.06386623531615104, 1.2846510369044515, 1.3424683167019347, 1) ),
+            13: ( (0.9999998116141036, -6.776263578034403e-21, 0.0006138173648830696, 0), (0.00009864192777903739, 0.9870029060228463, -0.1607023763739242, 0), (-0.0006058395229068756, 0.16070240664799113, 0.9870027200854191, 0), (-0.08378544836955581, 1.2806655057440441, 1.3212245224067236, 1) ),
+            14: ( (0.9999649554998531, 2.168404344971009e-19, 0.008371844012929727, 0), (0.0013460861563018268, 0.9869890808108215, -0.16078166068389013, 0), (-0.008262918627013088, 0.16078729539428718, 0.986954492271834, 0), (-0.10339180242986243, 1.276709558753565, 1.300074345645056, 1) ),
+            15: ( (0.9998696113533241, -2.168404344971009e-19, 0.016148073945605815, 0), (0.002597779211834325, 0.986975214930288, -0.1608514117329356, 0), (-0.015937748753174483, 0.16087238766585088, 0.9868465245677105, 0), (-0.12268007329628966, 1.272784641788428, 1.2790284704292767, 1) ),
+            16: ( (0.9997134227197803, 6.505213034913027e-19, 0.02393893134419175, 0), (0.003853154121256774, 0.98696131386189, -0.16091152271770268, 0), (-0.02362679913191307, 0.1609576495231336, 0.9866784731728814, 0), (-0.1416456072197892, 1.2688921409970637, 1.258097327428009, 1) ),
+            17: ( (0.9994961330115871, 0, 0.03174082694076568, 0), (0.0051116394824837225, 0.9869473831146581, -0.16096190265068708, 0), (-0.031326526087083924, 0.16104304692574636, 0.9864500929090063, 0), (-0.16028430887552245, 1.2650333830506806, 1.2372910824082883, 1) ),
+            18: ( (0.9992175862649776, -8.673617379884035e-19, 0.03955016180487879, 0), (0.006372660055916766, 0.9869334282227534, -0.1610024765657189, 0), (-0.03903337677685363, 0.16112854575302024, 0.9861612379529592, 0), (-0.1785926283394852, 1.2612096354839115, 1.2166196255198722, 1) ),
+            19: ( (0.9988777276835722, 0, 0.04736333115083207, 0), (0.007635637364534322, 0.9869194547421869, -0.16103318568985053, 0), (-0.046743792954152825, 0.16121411182456874, 0.9858118623595857, 0), (-0.1965675471538244, 1.2574221071401273, 1.196092561436036, 1) ),
+            20: ( (0.9984766039671799, 8.673617379884035e-19, 0.055176728157508084, 0), (0.00889999030136402, 0.9869054682475178, -0.16105398758113162, 0), (-0.054454214738651516, 0.16129971092084347, 0.985402020372421, 0), (-0.21420656356526196, 1.2536719487151216, 1.1757192003613697, 1) ),
+            21: ( (0.9980143634249501, 1.734723475976807e-18, 0.06298674779262455, 0), (0.010165135743052747, 0.9868914743285293, -0.16106485623185202, 0), (-0.06216108439222247, 0.16138530880368834, 0.9849318665214976, 0), (-0.2315076770204911, 1.2499602533928895, 1.155508549913408, 1) ),
+            22: ( (0.9974912558725024, -2.6020852139652106e-18, 0.0707897906332395, 0), (0.011430489168226088, 0.9868774785868812, -0.16106578213691075, 0), (-0.06986085008982461, 0.1614708712368882, 0.9844016555079168, 0), (-0.24846937200154828, 1.2462880575672157, 1.135469307881277, 1) ),
+            23: ( (0.9969076323132072, 0, 0.0785822666743277, 0), (0.012695465279310416, 0.9868634866327408, -0.16105677232706464, 0), (-0.07754996967773088, 0.16155636400671472, 0.9838117418754021, 0), (-0.2650906012829447, 1.2426563416428382, 1.1156098558610064, 1) ),
+            24: ( (0.9962639444043452, 8.673617379884035e-19, 0.08636059911728194, 0), (0.013959478626479255, 0.9868495040813903, -0.16103785036689636, 0), (-0.08522491441106145, 0.16164175294246855, 0.9831625794695978, 0), (-0.2813707686908278, 1.239066030910002, 1.0959382537636848, 1) ),
+            25: ( (0.9955607437094195, -8.673617379884035e-19, 0.09412122813025525, 0), (0.015221944232378694, 0.9868355365498124, -0.16100905631743315, 0), (-0.09288217266264773, 0.1617270039370173, 0.9824547206864152, 0), (-0.29730971144263363, 1.235517996486294, 1.0764622351893425, 1) ),
+            26: ( (0.9947986807384392, 0, 0.10186061457236983, 0), (0.016482278216287633, 0.9868215896532532, -0.1609704466634398, 0), (-0.10051825359536332, 0.16181208296733102, 0.9816888155112656, 0), (-0.3129076821436316, 1.232013056319746, 1.0571892036562376, 1) ),
+            27: ( (0.9939785037785248, 1.734723475976807e-18, 0.10957524367394866, 0), (0.017739898416373058, 0.9868076690017633, -0.16092209420549752, 0), (-0.1081296907901895, 0.16189695611501242, 0.9808656103515464, 0), (-0.32816533051444097, 1.2285519762472963, 1.038126229672189, 1) ),
+            28: ( (0.9931010575177163, 0, 0.11726162866510802, 0), (0.018994225008714137, 0.9867937801967165, -0.16086408791707607, 0), (-0.1157130458224656, 0.16198158958682446, 0.979985946665264, 0), (-0.34308368492109176, 1.22513547110283, 1.0192800486317346, 1) ),
+            29: ( (0.9921672814653779, 0, 0.1249163143452506, 0), (0.020244681121785593, 0.986779928827306, -0.16079653276689201, 0), (-0.12326491177897578, 0.16206594973521413, 0.9790507593891873, 0), (-0.357664133776474, 1.2217642058691531, 1.0006570595201678, 1) ),
+            30: ( (0.9911782081730959, 1.734723475976807e-18, 0.13253588058624333, 0), (0.021490693445115026, 0.9867661204670207, -0.1607195495069384, 0), (-0.13078191670876765, 0.1621500030788317, 0.978061075170419, 0), (-0.3719084068791456, 1.2184387968684036, 0.982263324403007, 1) ),
+            31: ( (0.9901349612604508, 1.734723475976807e-18, 0.1401169457623369, 0), (0.022731692830858935, 0.9867523606700987, -0.1606332744266606, 0), (-0.1382607270008701, 0.1622337163230485, 0.9770180104057465, 0), (-0.38581855675243887, 1.2151598129855643, 0.9641045686770823, 1) ),
+            32: ( (0.9890387532505207, 1.734723475976807e-18, 0.14765617010018806, 0), (0.023967114887076514, 0.9867386549679602, -0.16053785907383464, 0), (-0.1456980506823799, 0.16231705638047014, 0.9759227690936071, 0), (-0.3993969400436631, 1.211927776919907, 0.9461861820573007, 1) ),
+            33: ( (0.9878908832204193, 0, 0.15515025894267775, 0), (0.0251964005615209, 0.9867250088656205, -0.1604334699427911, 0), (-0.15309064063071703, 0.1623999903914439, 0.9747766405039339, 0), (-0.4126461990399507, 1.208743166459372, 0.9285132202711903, 1) ),
+            34: ( (0.9866927342726067, -1.734723475976807e-18, 0.16259596592058187, 0), (0.026418996714815124, 0.986711427838082, -0.1603202881307171, 0), (-0.16043529769420947, 0.16248248574456745, 0.973580996671585, 0), (-0.4255692433539793, 1.2056064157730813, 0.9110904074315477, 1) ),
+            35: ( (0.9854457708331235, 1.734723475976807e-18, 0.16999009602653686, 0), (0.02763435668192825, 0.9866979173267068, -0.16019850896283444, 0), (-0.16772887371555079, 0.16256451009718997, 0.972337289719454, 0), (-0.43816923182942646, 1.2025179167173499, 0.8939221390559784, 1) ),
+            36: ( (0.9841515357832821, -3.469446951953614e-18, 0.17732950858615532, 0), (0.02884194082092548, 0.9866844827355703, -0.16006834158734273, 0), (-0.17496827445308355, 0.16264603139591205, 0.9710470490177447, 0), (-0.4504495547126075, 1.1994780201507718, 0.8770124857007279, 1) ),
+            37: ( (0.9828116474317228, 0, 0.18461112012157635, 0), (0.030041217048024278, 0.9866711294277959, -0.1599300085410835, 0), (-0.18215046239528623, 0.1627270178970829, 0.9697118781862507, 0), (-0.4624138161333149, 1.196487037254136, 0.860365197175051, 1) ),
+            38: ( (0.9814277963340701, -1.734723475976807e-18, 0.19183190710320108, 0), (0.031231661358054774, 0.9866578627218713, -0.1597837452869494, 0), (-0.18927245946430493, 0.16280743818729213, 0.9683334519468095, 0), (-0.47406581693448646, 1.1935452408511273, 0.8439837073013494, 1) ),
+            39: ( (0.98000174196775, 0, 0.19898890858581894, 0), (0.03241275832948958, 0.9866446878879473, -0.15962979972414007, 0), (-0.1963313496048186, 0.1628872612038614, 0.9669135128334154, 0), (-0.4854095378868959, 1.1906528667259686, 0.8278711391855462, 1) ),
+            40: ( (0.9785353092698115, 6.938893903907228e-18, 0.2060792287258334, 0), (0.033584001613280776, 0.9866316101441204, -0.15946843167241503, 0), (-0.20332428125502744, 0.16296645625533052, 0.9654538677677489, 0), (-0.49644912332173696, 1.1878101149343454, 0.8120303109615241, 1) ),
+            41: ( (0.9770303850458542, 1.0408340855860843e-17, 0.2131000391767912, 0), (0.03474489440481775, 0.9866186346526974, -0.15929991233156834, 0), (-0.21024846969704208, 0.16304499304194317, 0.9639563845081398, 0), (-0.5071888652106478, 1.1850171511041607, 0.7964637419730013, 1) ),
+            42: ( (0.9754889142584038, -3.469446951953614e-18, 0.2200485813609362, 0), (0.03589494989839649, 0.9866057665164465, -0.15912452371739128, 0), (-0.2171011992844631, 0.16312284167612767, 0.9624229879802086, 0), (-0.5176331877194994, 1.1822741077228442, 0.7811736593559567, 1) ),
+            43: ( (0.9739128962032779, -3.469446951953614e-18, 0.2269221686150193, 0), (0.03703369172367124, 0.9865930107748321, -0.15894255807545113, 0), (-0.223879825545446, 0.1631999727029759, 0.9608556564976285, 0), (-0.5277866322590951, 1.1795810854081508, 0.7661620049845989, 1) ),
+            44: ( (0.9723043805826607, 3.469446951953614e-18, 0.23371818820915186, 0), (0.038160654363645505, 0.9865803724002351, -0.1587543172740565, 0), (-0.23058177716009326, 0.1632763571207216, 0.9592564178816213, 0), (-0.5376538430528972, 1.1769381541595467, 0.7514304427438534, 1) ),
+            45: ( (0.9706654634837608, -3.469446951953614e-18, 0.2404341032379887, 0), (0.039275383553837695, 0.9865678562941613, -0.15856011217781718, 0), (-0.23720455781151156, 0.16335196640121302, 0.9576273454879525, 0), (-0.5472395532388996, 1.1743453545874807, 0.7369803660915879, 1) ),
+            46: ( (0.9689982832720422, 0, 0.24706745438409136, 0), (0.040377436662349164, 0.9865554672834358, -0.158360262003255, 0), (-0.24374574791042622, 0.16342677251038643, 0.9559705541502967, 0), (-0.556548571519938, 1.1718026991180064, 0.7228129058740227, 1) ),
+            47: ( (0.9673050164081145, 3.469446951953614e-18, 0.2536158615538416, 0), (0.0414663830506434, 0.9865432101163863, -0.15815509365794325, 0), (-0.25020300619375985, 0.16350074792873423, 0.9542881960489451, 0), (-0.5655857693739905, 1.1693101731703932, 0.7089289383582427, 1) ),
+            48: ( (0.9655878731974357, 3.469446951953614e-18, 0.26007702538681265, 0), (0.042541804414937545, 0.9865310894590154, -0.15794494106469312, 0), (-0.25657407119811226, 0.16357386567177587, 0.9525824565138798, 0), (-0.5743560688334169, 1.1668677363055413, 0.6953290934462362, 1) ),
+            49: ( (0.9638490934820203, -6.938893903907228e-18, 0.26644872864002866, 0), (0.04360329510818814, 0.9865191098911623, -0.15773014447231418, 0), (-0.2628567626095929, 0.16364609931052085, 0.9508555497712864, 0), (-0.5828644308396069, 1.164475323343156, 0.6820137630355539, 1) ),
+            50: ( (0.9620909422833592, 3.469446951953614e-18, 0.27272883744906407, 0), (0.04465046244274731, 0.9865072759026563, -0.15751104975451477, 0), (-0.2690489824919745, 0.16371742299193578, 0.9491097146425764, 0), (-0.591115844177178, 1.1621328454458162, 0.6689831094923654, 1) ),
+            51: ( (0.9603157054057451, 0, 0.2789153024684488, 0), (0.04568292697384558, 0.986495591889461, -0.15728800769850293, 0), (-0.2751487163956405, 0.1637878114594063, 0.9473472102049857, 0), (-0.5991153149896655, 1.1598401911681975, 0.6562370742035502, 1) ),
+            52: ( (0.9585256850091635, 3.469446951953614e-18, 0.2850061598943326, 0), (0.046700322764146276, 0.9864840621498119, -0.1570613732848743, 0), (-0.28115403435028, 0.1638572400731993, 0.9455703114227707, 0), (-0.6068678568765876, 1.1575972274698638, 0.6437753861753218, 1) ),
+            53: ( (0.9567231951608478, -6.938893903907228e-18, 0.29099953237285164, 0), (0.04770229762969802, 0.9864726908803472, -0.15683150496037065, 0), (-0.2870630917447697, 0.16392568483092287, 0.9437813047579651, 0), (-0.6143784815698621, 1.155403800690175, 0.6315975706468379, 1) ),
+            54: ( (0.9549105573745141, 0, 0.29689362979810585, 0), (0.04868851336769432, 0.9864614821722331, -0.15659876390509908, 0), (-0.2928741300981338, 0.16399312238798647, 0.9419824837695764, 0), (-0.6216521901857832, 1.15325973748398, 0.6197029576882637, 1) ),
+            55: ( (0.9530900961461881, -3.469446951953614e-18, 0.30268675000410883, 0), (0.049658645966528886, 0.9864504400072852, -0.1563635132957953, 0), (-0.29858547772592825, 0.16405953007805857, 0.940176144709993, 0), (-0.628693965047159, 1.1511648457168873, 0.6080906907537905, 1) ),
+            56: ( (0.9512641344954136, 0, 0.3083772793554864, 0), (0.05061238579871018, 0.9864395682540859, -0.1561261175667137, 0), (-0.3041955503067957, 0.16412488593352562, 0.9383645821272524, 0), (-0.6355087620687057, 1.1491189153190242, 0.5967597351612275, 1) ),
+            57: ( (0.9494349895204838, 3.469446951953614e-18, 0.3139636932421309, 0), (0.051549437797274986, 0.9864288706640989, -0.15588694166970943, 0), (-0.3097028513543648, 0.16418916870594877, 0.9365500844816713, 0), (-0.6421015036974974, 1.1471217190962884, 0.5857088864708657, 1) ),
+            58: ( (0.9476049679761814, 0, 0.31944455648337483, 0), (0.05246952161640812, 0.9864183508677838, -0.1556463503350686, 0), (-0.3151059726000212, 0.16425235788652057, 0.9347349297851841, 0), (-0.6484770723990447, 1.145173013498208, 0.5749367787374962, 1) ),
+            59: ( (0.9457763618823304, -3.469446951953614e-18, 0.32481852364762576, 0), (0.05337237177704471, 0.9864080123707087, -0.1554047073346258, 0), (-0.3204035942924426, 0.16431443372652255, 0.9329213812715497, 0), (-0.6546403046785341, 1.1432725393416132, 0.5644418926105801, 1) ),
+            60: ( (0.9439514441712681, -3.469446951953614e-18, 0.3300843392937287, 0), (0.054257737798292086, 0.9863978585496636, -0.1551623747486795, 0), (-0.3255944854201146, 0.16437537725778112, 0.9311116831054012, 0), (-0.6605959856258394, 1.1414200224894027, 0.5542225632587624, 1) ),
+            61: ( (0.9421324643821435, 0, 0.3352408381406256, 0), (0.055125384315568474, 0.9863878926487762, -0.15491971223820175, 0), (-0.3306775038633412, 0.1644351703131248, 0.9293080561379007, 0), (-0.6663488439721171, 1.1396151744837768, 0.5442769880960552, 1) ),
+            62: ( (0.9403216444097222, -6.938893903907228e-18, 0.340286945172153, 0), (0.055975091186407526, 0.9863781177756296, -0.15467707632380298, 0), (-0.3356515964825271, 0.16449379554684188, 0.9275126937165468, 0), (-0.6719035476451265, 1.137857693133377, 0.5346032342882154, 1) ),
+            63: ( (0.9385211743151447, 3.469446951953614e-18, 0.3452216756840766, 0), (0.056806653584929256, 0.9863685368973837, -0.15443481967288467, 0), (-0.3405157991497657, 0.16455123645513745, 0.9257277575564438, 0), (-0.6772646998098881, 1.1361472630538303, 0.5251992460189526, 1) ),
+            64: ( (0.936733208205847, -6.938893903907228e-18, 0.35004413528065453, 0), (0.057619882086019966, 0.9863591528369017, -0.15419329039638122, 0), (-0.34526923673095217, 0.16460747739659212, 0.9239553736801124, 0), (-0.6824368353808371, 1.1344835561612725, 0.516062851496776, 1) ),
+            65: ( (0.934959860191595, -6.938893903907228e-18, 0.35475351982822245, 0), (0.058414602740304876, 0.9863499682688814, -0.15395283135645463, 0), (-0.34991112302584126, 0.1646625036126215, 0.9221976284326576, 0), (-0.6874244179913342, 1.1328662321184673, 0.5071917696843901, 1) ),
+            66: ( (0.9332032004233257, 1.0408340855860843e-17, 0.3593491153734238, 0), (0.05919065714102831, 0.9863409857159942, -0.15371377948646686, 0), (-0.35444076067359337, 0.16471630124793635, 0.9204565645788635, 0), (-0.6922318374061573, 1.1312949387331903, 0.498583616733671, 1) ),
+            67: ( (0.931465251221217, -6.938893903907228e-18, 0.36383029803384315, 0), (0.059947902483987826, 0.9863322075450309, -0.15347646512451424, 0), (-0.35885754103148704, 0.16476885737100305, 0.9187341774885098, 0), (-0.696863407362508, 1.1297693123085921, 0.49023591211030415, 1) ),
+            68: ( (0.9297479832981423, 0, 0.3681965338688527, 0), (0.06068621162168773, 0.9863236359630568, -0.15324121136177132, 0), (-0.36316094403452165, 0.1648201599945084, 0.9170324114159432, 0), (-0.7013233638250049, 1.1282889779453016, 0.48214608439327156, 1) ),
+            69: ( (0.9280533120843704, -1.0408340855860843e-17, 0.3724473787385679, 0), (0.06140547311289771, 0.9863152730135756, -0.15300833340683484, 0), (-0.3673505380437212, 0.16487019809582304, 0.9153531558796488, 0), (-0.7056158636402461, 1.126853549795048, 0.4743114767353367, 1) ),
+            70: ( (0.9263830941591025, -3.469446951953614e-18, 0.37658247815877915, 0), (0.06210559126880989, 0.9863071205727046, -0.15277813796722287, 0), (-0.3714259796909189, 0.16491896163746686, 0.9136982421472971, 0), (-0.70974498357662, 1.1254626312656326, 0.4667293519717477, 1) ),
+            71: ( (0.924739123794141, -6.938893903907228e-18, 0.38060156715973237, 0), (0.06278648619699626, 0.9862991803453618, -0.15255092264913334, 0), (-0.37538701372780425, 0.164966441587577, 0.9120694398314494, 0), (-0.713714719735288, 1.1241158151770994, 0.4593968973653091, 1) ),
+            72: ( (0.92312312961469, -1.3877787807814457e-17, 0.38450447015656425, 0), (0.06344809384436723, 0.9862914538614633, -0.15232697537651477, 0), (-0.37923347288694936, 0.16501262994038055, 0.9104684536008167, 0), (-0.7175289873185359, 1.1228126838689818, 0.4523112289769291, 1) ),
+            73: ( (0.9215367713819974, 0, 0.38829110083910523, 0), (0.0640903660403211, 0.9862839424721368, -0.15210657383044446, 0), (-0.3829652777624387, 0.16505751973666272, 0.9088969200116807, 0), (-0.7211916207420319, 1.1215528092585185, 0.44546939565168464, 1) ),
+            74: ( (0.9199816369022477, 6.938893903907228e-18, 0.3919614620886356, 0), (0.06471327054127002, 0.9862766473459469, -0.15188998490977346, 0), (-0.38658243671759496, 0.1651011050842447, 0.9073564044637851, 0), (-0.7247063740779234, 1.1203357528497746, 0.43886838261133954, 1) ),
+            75: ( (0.9184592390658087, -1.3877787807814457e-17, 0.3955156459290273, 0), (0.0653167910777012, 0.986269569465137, -0.1516774642139209, 0), (-0.3900850458271473, 0.16514338117845753, 0.9058483982847125, 0), (-0.728076921816152, 1.1191610656935946, 0.43250511464511243, 1) ),
+            76: ( (0.9169710130206348, 1.3877787807814457e-17, 0.3989538335195073, 0), (0.06590092740491763, 0.9862627096218859, -0.1514692555486671, 0), (-0.393473288860988, 0.16518434432262533, 0.9043743159464569, 0), (-0.7313068599318422, 1.1180282882983645, 0.42637645889135256, 1) ),
+            77: ( (0.9155183134833218, 6.938893903907228e-18, 0.4022762951960431, 0), (0.06646569535856142, 0.9862560684145812, -0.15126559045571364, 0), (-0.39674743731643297, 0.16522399194854476, 0.9029354924176092, 0), (-0.7343997072471273, 1.1169369504915503, 0.4204792272036306, 1) ),
+            78: ( (0.9141024121909906, 0, 0.40548339056811217, 0), (0.06701112691600045, 0.9862496462441107, -0.15106668776674134, 0), (-0.3999078505056632, 0.1652623226369714, 0.9015331806542528, 0), (-0.7373589070763261, 1.115886571232025, 0.41481017809554444, 1) ),
+            79: ( (0.9127244954968711, 0, 0.4085755686773038, 0), (0.06753727026460828, 0.9862434433101701, -0.15087275318262236, 0), (-0.40295497570471506, 0.16529933613810802, 0.900168549232372, 0), (-0.7401878291439181, 1.1148766583732024, 0.40936601825937513, 1) ),
+            80: ( (0.9113856621121251, 6.938893903907228e-18, 0.4115533682239075, 0), (0.06804418987792929, 0.9862374596075909, -0.15068397887838567, 0), (-0.405889348370094, 0.1653350333920959, 0.8988426801242445, 0), (-0.7428897717653595, 1.1139067083770233, 0.40414340365450707, 1) ),
+            81: ( (0.9100869209961392, -6.938893903907228e-18, 0.41441741786725994, 0), (0.06853196660066274, 0.9862316949226866, -0.15050054313447042, 0), (-0.408711592428711, 0.16536941654950876, 0.8975565666209915, 0), (-0.7454679642813091, 1.1129762059788657, 0.3991389401623585, 1) ),
+            82: ( (0.9088291893971636, 0, 0.41716843660528113, 0), (0.06900069774335324, 0.9862261488296182, -0.15032260999473834, 0), (-0.41142242064649914, 0.16540248899185223, 0.8963111114031084, 0), (-0.7479255697364369, 1.1120846238034798, 0.39434918380532535, 1) ),
+            83: ( (0.9076132910448549, 6.938893903907228e-18, 0.4198072342382007, 0), (0.06945049718760579, 0.9862208206867813, -0.15015032895164074, 0), (-0.41402263508064613, 0.16543425535206294, 0.8951071247604873, 0), (-0.7502656877945135, 1.1112314219320734, 0.38977064052808563, 1) ),
+            84: ( (0.9064399544959267, 0, 0.42233471192103345, 0), (0.06988149550258468, 0.9862157096332119, -0.14998383465888038, 0), (-0.4165131276199402, 0.16546472153501524, 0.8939453229630967, 0), (-0.752491357881999, 1.11041604742073, 0.38539976554044275, 1) ),
+            85: ( (0.9053098116337404, -2.7755575615628914e-17, 0.4247518628089599, 0), (0.07029384007348768, 0.9862108145850147, -0.14982324667181895, 0), (-0.41889488061732677, 0.16549389473802883, 0.8928263267831174, 0), (-0.75460556255289, 1.1096379337703541, 0.3812329622216529, 1) ),
+            86: ( (0.9042233963223286, -6.938893903907228e-18, 0.42705977279921015, 0), (0.07068769524260768, 0.9862061342318114, -0.1496686692158205, 0), (-0.42116896761822475, 0.1655217834713802, 0.8917506601690028, 0), (-0.7566112310679914, 1.108896500348419, 0.37726658058716656, 1) ),
+            87: ( (0.9031811432149303, 0, 0.42925962137262774, 0), (0.07106324246352877, 0.9862016670332115, -0.14952019098263686, 0), (-0.42333655418773075, 0.16554839757881828, 0.890718749071526, 0), (-0.7585112431822494, 1.108191151762826, 0.3734969153194784, 1) ),
+            88: ( (0.9021833867167477, -6.938893903907228e-18, 0.43135268253750225, 0), (0.07142068046891367, 0.9861974112153046, -0.14937788495486448, 0), (-0.42539889883926185, 0.16557374825808407, 0.8897309204215127, 0), (-0.7603084331341028, 1.1075212771882625, 0.3699202033658283, 1) ),
+            89: ( (0.9012303601012013, 0, 0.4333403258777783, 0), (0.0717602254522673, 0.986193364767173, -0.14924180825841452, 0), (-0.42735735406670944, 0.1655978480814337, 0.8887874012585347, 0), (-0.7620055938311504, 1.1068862496455063, 0.36653262110637286, 1) ),
+            90: ( (0.9003221947785455, -6.938893903907228e-18, 0.4352240177071377, 0), (0.07208211126396774, 0.9861895254374284, -0.1491120020428561, 0), (-0.429213367481573, 0.16562071101616413, 0.8878883180094377, 0), (-0.7636054812266195, 1.1062854252342225, 0.3633302810975638, 1) ),
+            91: ( (0.8994589197152452, 0, 0.43700532232992784, 0), (0.07238658962177769, 0.9861858907307682, -0.14898849138940115, 0), (-0.4309684830560263, 0.16564235244514405, 0.8870336959151136, 0), (-0.7651108188813074, 1.1057181423198799, 0.3603092283964737, 1) ),
+            92: ( (0.898640461002048, -6.938893903907228e-18, 0.43868590340929203, 0), (0.07267393033595493, 0.9861824579045544, -0.14887128524620366, 0), (-0.43262434247225556, 0.1656627891873482, 0.8862234586034815, 0), (-0.7665243027056942, 1.1051837206755304, 0.35746543647301965, 1) ),
+            93: ( (0.897866641568185, 6.938893903907228e-18, 0.4402675254422798, 0), (0.07294442154899308, 0.9861792239654137, -0.1487603763905472, 0), (-0.4341826865778405, 0.16568203951839341, 0.8854574278061449, 0), (-0.767848605876903, 1.1046814605793045, 0.3547948027182132, 1) ),
+            94: ( (0.8971371810386151, 6.938893903907228e-18, 0.441752055341101, 0), (0.0731983699899337, 0.9861761856658579, -0.14865574141739776, 0), (-0.43564535694633993, 0.1657001231910811, 0.8847353232156816, 0), (-0.7690863839250156, 1.1042106418686204, 0.35229314355788965, 1) ),
+            95: ( (0.8964516957306711, 0, 0.4431414641190828, 0), (0.07343610124309785, 0.9861733395009256, -0.14855734075368243, 0), (-0.4370142975416454, 0.16571706145594134, 0.8840567624799835, 0), (-0.7702402799829893, 1.1037705229522412, 0.34995618918273064, 1) ),
+            96: ( (0.8958096987858946, -1.3877787807814457e-17, 0.4444378286792483, 0), (0.07365796003099145, 0.9861706817048432, -0.14846511869754983, 0), (-0.4382915564840346, 0.1657328770817809, 0.8834212613294959, 0), (-0.7713129301939989, 1.1033603397814908, 0.3477795779069085, 1) ),
+            97: ( (0.8952106004322163, 1.3877787807814457e-17, 0.44564333370285103, 0), (0.07386431051105319, 0.9861682082477061, -0.14837900348174454, 0), (-0.43947928791527524, 0.16574759437623476, 0.882828233832592, 0), (-0.7723069692695113, 1.1029793047821073, 0.34575885016918917, 1) ),
+            98: ( (0.8946537083710083, 6.938893903907228e-18, 0.44676027363453297, 0), (0.07405553658581485, 0.9861659148321773, -0.14829890736010806, 0), (-0.440579753959473, 0.1657612392063201, 0.8822769927736953, 0), (-0.773225036190675, 1.1026266057484246, 0.34388944219207895, 1) ),
+            99: ( (0.8941382282828371, -1.3877787807814457e-17, 0.44779105476017406, 0), (0.07423204222595843, 0.9861637968902046, -0.1482247267160872, 0), (-0.4415953267757628, 0.1657738390189936, 0.8817667501480831, 0), (-0.7740697800447695, 1.1023014047017858, 0.3421666793163465, 1) ),
+            100: ( (0.8936632644450345, -6.938893903907228e-18, 0.4487381973728605, 0), (0.07439425180566225, 0.986161849579755, -0.14815634219199836, 0), (-0.4425284906983053, 0.16578542286171238, 0.8812966177665968, 0), (-0.7748438659874208, 1.1020028367153354, 0.3405857690301909, 1) ),
+            101: ( (0.8932278204534279, 1.3877787807814457e-17, 0.44960433802179756, 0), (0.07454261044954245, 0.986160067781563, -0.14809361883764927, 0), (-0.44338184445846063, 0.16579602140299743, 0.8808656079627302, 0), (-0.7755499813200968, 1.1017300087075892, 0.3391417937143174, 1) ),
+            102: ( (0.8928308000397801, -6.938893903907228e-18, 0.45039223183834576, 0), (0.07467758439040609, 0.9861584460958956, -0.14803640627677428, 0), (-0.4441581034833655, 0.1658056669529977, 0.880472634393785, 0), (-0.776190841670978, 1.1014819982074766, 0.3378297031263976, 1) ),
+            103: ( (0.8924710079756334, 0, 0.4511047549327728, 0), (0.07479966133695268, 0.9861569788393295, -0.1479845388895862, 0), (-0.4448601022645593, 0.16581439348405877, 0.8801165129269417, 0), (-0.7767691972657246, 1.1012578520938459, 0.3366443066506385, 1) ),
+            104: ( (0.8921471510523589, 0, 0.4517449068546977, 0), (0.0749093508504757, 0.9861556600415387, -0.14793783600958055, 0), (-0.44549079678969783, 0.16582223665129237, 0.8797959626002173, 0), (-0.7772878392728453, 1.1010565853127556, 0.3355802653406367, 1) ),
+            105: ( (0.8918578391262849, 0, 0.4523158131095947, 0), (0.07500718472953509, 0.9861544834420946, -0.14789610213256157, 0), (-0.4460532670297833, 0.16582923381314793, 0.8795096066473641, 0), (-0.7777496062063571, 1.1008771795762373, 0.3346320837862825, 1) ),
+            106: ( (0.8916015862167789, 0, 0.45282072772315085, 0), (0.07509371740149709, 0.9861534424872725, -0.14785912713568192, 0), (-0.4465507194737771, 0.1658354240519849, 0.8792559735747892, 0), (-0.7781573903661988, 1.1007185820465804, 0.3337941018381708, 1) ),
+            107: ( (0.8913768116441267, 6.938893903907228e-18, 0.4532630358446969, 0), (0.07516952631976562, 0.9861525303268657, -0.14782668650410286, 0), (-0.44698648970188465, 0.1658408481946479, 0.8790334982775495, 0), (-0.7785141442944044, 1.1005797040106078, 0.3330604862258354, 1) ),
+            108: ( (0.8911818411929883, -6.938893903907228e-18, 0.45364625638031614, 0), (0.07523521236544725, 0.9861517398110029, -0.1477985415626898, 0), (-0.447364044988197, 0.16584554883303948, 0.8788405231804383, 0), (-0.7788228872223294, 1.100459419548841, 0.33242522210920045, 1) ),
+            109: ( (0.89101490828605, -1.3877787807814457e-17, 0.45397404464572855, 0), (0.07529140025213894, 0.9861510634869685, -0.14777443970996212, 0), (-0.4476869869228657, 0.16584957034469827, 0.8786752993890319, 0), (-0.7790867114813445, 1.1003565642049085, 0.33188210460571843, 1) ),
+            110: ( (0.8908741551513399, -6.938893903907228e-18, 0.45425019502845154, 0), (0.07533873893244425, 0.986150493596023, -0.14775411465129867, 0), (-0.4479590540433972, 0.16585295891337032, 0.8785359878344339, 0), (-0.7793087888462449, 1.1002699336610313, 0.3314247303390514, 1) ),
+            111: ( (0.8907576339654246, 1.3877787807814457e-17, 0.4544786436482121, 0), (0.0753779020047761, 0.9861500220702198, -0.14773728662820118, 0), (-0.4481841244641279, 0.16585576254958673, 0.8784206603942203, 0), (-0.7794923767772675, 1.100198282425948, 0.33104648905856326, 1) ),
+            112: ( (0.8906633079534478, 6.938893903907228e-18, 0.4546634710040182, 0), (0.0754095881189272, 0.9861496405292172, -0.1477236626401797, 0), (-0.44836621849237873, 0.1658580311112364, 0.878327300970856, 0), (-0.779640824523013, 1.1001403225421555, 0.330740555382555, 1) ),
+            113: ( (0.8905890524256249, -6.938893903907228e-18, 0.4548089045957956, 0), (0.0754345213788408, 0.9861493402770817, -0.14771293665560176, 0), (-0.448509501219286, 0.16585981632413743, 0.8782538065075214, 0), (-0.7797575790428073, 1.1000947223199145, 0.33049988072185255, 1) ),
+            114: ( (0.8905326557284572, 0, 0.45491932150791425, 0), (0.07545345174095058, 0.986149112299081, -0.14770478980761145, 0), (-0.4486182850727298, 0.1658611718026092, 0.8781979879199612, 0), (-0.7798461907030214, 1.1000601051060566, 0.33031718544433253, 1) ),
+            115: ( (0.8904918200875047, 1.3877787807814457e-17, 0.45499925094140886, 0), (0.07546715540639733, 0.9861489472584609, -0.14769889057097188, 0), (-0.44869703231925867, 0.16586215307003963, 0.8781575709215635, 0), (-0.7799103186977275, 1.1000350480962262, 0.33018495134494075, 1) ),
+            116: ( (0.8904641623170887, 0, 0.4550533766811599, 0), (0.07547643520538024, 0.9861488354932058, -0.14769489491543758, 0), (-0.448750357501377, 0.1658628175794506, 0.87813019671743, 0), (-0.7799537361397675, 1.1000180811998213, 0.33009541448990476, 1) ),
+            117: ( (0.8904472143708138, 0, 0.4550865394837097, 0), (0.07548212097183138, 0.9861487670127764, -0.14769244643100238, 0), (-0.4487830297959715, 0.16586322473405818, 0.8781134225417394, 0), (-0.7799803347638528, 1.1000076859675405, 0.3300405585081623, 1) ),
+            118: ( (0.8904384237052513, 0, 0.45510373937082454, 0), (0.07548506990654705, 0.9861487314948232, -0.14769117642010612, 0), (-0.44879997527908927, 0.16586343590783112, 0.8781047220111834, 0), (-0.7799941291787936, 1.1000022945921124, 0.33001210840736883, 1) ),
+            119: ( (0.890435153427539, -2.0816681711721685e-17, 0.4551101378133375, 0), (0.07548616692684487, 0.986148718281869, -0.14769070395160094, 0), (-0.4488062790817075, 0.16586351446604203, 0.878101485265687, 0), (-0.7799992606014051, 1.1000002889934266, 0.3300015249962843, 1) ),
+        }
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Scope "Lights"
+    {
+        def DistantLight "Sun"
+        {
+            float inputs:angle = 0
+            color3f inputs:color = (1, 0.8148466, 0.60382736)
+            float inputs:intensity = 14
+            bool inputs:normalize = 1
+            matrix4d xformOp:transform = ( (-0.9848077530122081, 0, -0.17364817766693041, 0), (-0.08152288134421583, 0.882947592858927, 0.46233923485030287, 0), (0.15332224047535548, 0.46947156278589075, -0.8695336349509377, 0), (1.233222404753555, 5.454715627858908, -9.24533634950938, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+        }
+
+        def DomeLight "Sky"
+        {
+            float inputs:intensity = 1
+            asset inputs:texture:file = @./sky.hdr@
+            token inputs:texture:format = "latlong"
+        }
+    }
+}
+

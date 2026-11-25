@@ -1,0 +1,9 @@
+{
+  "title": "Dining Room (OpenUSD)",
+  "author": "Yi Shen",
+  "sourceUrl": "https://github.com/pissang/mutracer-assets",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "description": "Original procedural dining-room scene by Yi Shen: walnut table with a tartan cloth, place settings with glass and liquids, a vase of cosmos flowers, a sideboard, a window with sheer curtains, a procedural sun and sky. Exported from the MuTracer dining-table shot module (sources/dining-table) to OpenUSD with MaterialX materials.",
+  "changes": "Exported by scripts/export-dining-usd: polygon meshes split per material, welded vertices, OpenPBR constants taken from MuTracer's Three.js conversion, the seven procedural CC0 MaterialX documents with the shot module's input values baked into nine .mtlx files, the software-rasterized painting written as textures/painting.png, the procedural sky written as sky.hdr (Radiance RGBE), and the 120-frame camera move sampled per frame. Render settings (tone mapping, bounces, caustics) are not part of USD; see README.md."
+}
