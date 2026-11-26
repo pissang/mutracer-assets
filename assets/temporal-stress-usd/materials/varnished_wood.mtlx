@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!-- varnished_wood: procedural texture from the temporal stress room (128 x 8, repeated 2 times per UV unit; UVs are in metres). CC0 1.0, Yi Shen. -->
+<materialx version="1.39" colorspace="lin_rec709">
+  <nodegraph name="NG_varnished_wood">
+    <texcoord name="uv" type="vector2" />
+    <multiply name="uv_scaled" type="vector2">
+      <input name="in1" type="vector2" nodename="uv" />
+      <input name="in2" type="vector2" value="2, 2" />
+    </multiply>
+    <image name="texture" type="color3">
+      <input name="file" type="filename" value="../textures/varnished_wood.png" colorspace="srgb_texture" />
+      <input name="texcoord" type="vector2" nodename="uv_scaled" />
+      <input name="uaddressmode" type="string" value="periodic" />
+      <input name="vaddressmode" type="string" value="periodic" />
+    </image>
+    <multiply name="tinted" type="color3">
+      <input name="in1" type="color3" nodename="texture" />
+      <input name="in2" type="color3" value="1, 1, 1" />
+    </multiply>
+    <output name="base_color_out" type="color3" nodename="tinted" />
+  </nodegraph>
+  <open_pbr_surface name="SR_varnished_wood" type="surfaceshader">
+    <input name="base_color" type="color3" nodegraph="NG_varnished_wood" output="base_color_out" />
+    <input name="specular_roughness" type="float" value="0.45" />
+    <input name="coat_weight" type="float" value="1" />
+    <input name="coat_roughness" type="float" value="0.04" />
+  </open_pbr_surface>
+  <surfacematerial name="VarnishedWood" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="SR_varnished_wood" />
+  </surfacematerial>
+</materialx>

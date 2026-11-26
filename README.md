@@ -62,6 +62,12 @@ a USD stage with MaterialX materials, a sampled camera, a sun and a sky, for
 `models.json` or `presets.json`. `sources/dining-table/` holds the shot module and MaterialX
 documents it comes from; regenerate it with `scripts/export-dining-usd/` (see the asset's README).
 
+Temporal Stress Room (OpenUSD) is an original CC0 scene by Yi Shen in `assets/temporal-stress-usd/`
+for testing temporal denoising at low sample counts: an animated USD stage with MaterialX textures,
+two cameras and a `.usdz` package, for `mutracer import-usd`. It is not in the viewer catalogs.
+`sources/temporal-stress/` holds the shot module and promo camera; regenerate it with
+`scripts/export-temporal-stress-usd/` (see the asset's README).
+
 Import one model with `--model ID_OR_URL_OR_UID`. Downloads and rendering are serial.
 Completed models are checkpointed; re-running reuses cached GLBs and matching
 previews. `--refresh` downloads and renders again. Defaults are 720 × 405 with WebP quality 80%,

@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!-- tiles: procedural texture from the temporal stress room (64 x 64, repeated 1.66667 times per UV unit; UVs are in metres). CC0 1.0, Yi Shen. -->
+<materialx version="1.39" colorspace="lin_rec709">
+  <nodegraph name="NG_tiles">
+    <texcoord name="uv" type="vector2" />
+    <multiply name="uv_scaled" type="vector2">
+      <input name="in1" type="vector2" nodename="uv" />
+      <input name="in2" type="vector2" value="1.66667, 1.66667" />
+    </multiply>
+    <image name="texture" type="color3">
+      <input name="file" type="filename" value="../textures/tiles.png" colorspace="srgb_texture" />
+      <input name="texcoord" type="vector2" nodename="uv_scaled" />
+      <input name="uaddressmode" type="string" value="periodic" />
+      <input name="vaddressmode" type="string" value="periodic" />
+    </image>
+    <multiply name="tinted" type="color3">
+      <input name="in1" type="color3" nodename="texture" />
+      <input name="in2" type="color3" value="1, 1, 1" />
+    </multiply>
+    <output name="base_color_out" type="color3" nodename="tinted" />
+  </nodegraph>
+  <open_pbr_surface name="SR_tiles" type="surfaceshader">
+    <input name="base_color" type="color3" nodegraph="NG_tiles" output="base_color_out" />
+    <input name="specular_roughness" type="float" value="0.12" />
+  </open_pbr_surface>
+  <surfacematerial name="Tiles" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="SR_tiles" />
+  </surfacematerial>
+</materialx>

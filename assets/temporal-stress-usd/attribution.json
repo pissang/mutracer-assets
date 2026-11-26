@@ -1,0 +1,9 @@
+{
+  "title": "Temporal Stress Room (OpenUSD)",
+  "author": "Yi Shen",
+  "sourceUrl": "https://github.com/pissang/mutracer-assets",
+  "license": "CC0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "description": "Original procedural room by Yi Shen for testing temporal denoising at low sample counts: a wall mirror, a chrome sphere, a clear-coated table, striped wallpaper, blinds, a candle, an emissive screen and LED strip, swinging lights and moving props. Exported from the MuTracer temporal stress shot module (sources/temporal-stress) to OpenUSD with MaterialX materials.",
+  "changes": "Exported by scripts/export-temporal-stress-usd: one polygon mesh per shot mesh with per-frame transforms where they animate, OpenPBR constants with time-sampled inputs for the animated emitters and material edits, the four procedural textures as PNG with MaterialX documents, the ambient light as a uniform sky.hdr, the stress-timeline camera and the smooth promo camera sampled per frame, and a .usdz package of the same files. Render settings (6 bounces) are not part of USD; see README.md."
+}
