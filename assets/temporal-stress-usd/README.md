@@ -69,9 +69,9 @@ Stage: Y up, `metersPerUnit = 1`, 24 fps, time codes 0–398 (16.625 s).
 ## Caveats
 
 * **USDZ and MuTracer.** `mutracer import-usd` resolves MaterialX documents
-  to local files. Inside the `.usdz` they resolve to package paths, so the
-  imported shot cannot load the four textured materials. Import the `.usda`;
-  the `.usdz` is for other OpenUSD tools with MaterialX support.
+  and the sky HDR to local files. Inside the `.usdz` they resolve to package
+  paths, so the imported shot fails to render. Import the `.usda`; the `.usdz`
+  is for other OpenUSD tools with MaterialX support.
 * **Render settings.** The shot module renders with 6 bounces; USD carries no
   render settings. Pass `--bounces 6` or add `"render": {"bounces": 6}` to the
   imported shot's `output`.
@@ -80,6 +80,15 @@ Stage: Y up, `metersPerUnit = 1`, 24 fps, time codes 0–398 (16.625 s).
   flipped vertically.
 * **Preview viewers.** Materials are OpenPBR and MaterialX, so viewers that
   read only `UsdPreviewSurface` show default grey surfaces.
+
+## Round trip
+
+The shot module and the imported `.usda` (`/World/Camera`), rendered by the
+native CLI at 960 × 540, 32 spp, 6 bounces, no denoise, the same fixed sample
+sequence: at 1.0 s they differ by a mean absolute 0.0023 in 0–1 display values
+(8-pixel box-filtered 0.0012, maximum 0.014); at 7.5 s, with the lamp dimmed,
+the vase glaze switched and the bowl roughness mid-ramp, by 0.0023 (0.0012,
+maximum 0.015). Means per channel match to 1e-4.
 
 ## Regenerate
 
