@@ -1,8 +1,8 @@
 # MuTracer assets
 
 Independent example models and MuTracer-rendered previews for
-[MuTracer](https://github.com/pissang/mutracer). Models use their own CC licenses;
-the repository's MIT license applies to the tooling only.
+[MuTracer](https://github.com/pissang/mutracer). The MIT license covers the tooling only.
+Check each model's attribution file for licensing information.
 
 ## Import and review
 
@@ -67,6 +67,10 @@ for testing temporal denoising at low sample counts: an animated USD stage with 
 two cameras and a `.usdz` package, for `mutracer import-usd`. It is not in the viewer catalogs.
 `sources/temporal-stress/` holds the shot module and promo camera; regenerate it with
 `scripts/export-temporal-stress-usd/` (see the asset's README).
+
+[Velocity](sources/velocity/velocity.mjs) generates the marble machine and its
+animation in Three.js without external models or textures. For a 24-second
+loop at 30 fps, run `mutracer-node render sources/velocity/velocity.mjs --frames 30-749 -o velocity.mp4`.
 
 Import one model with `--model ID_OR_URL_OR_UID`. Downloads and rendering are serial.
 Completed models are checkpointed; re-running reuses cached GLBs and matching
