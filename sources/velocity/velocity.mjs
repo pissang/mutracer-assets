@@ -65,7 +65,22 @@ export function setup({THREE:T}){
  }
  const fixed=group(scene),hall=group(fixed);hall.rotation.z=-34*rad
  const sun=put(scene,new T.DirectionalLight(new T.Color(1,.803,.64),14.9),[-4.5,-10,9.25])
- scene.background=new T.Color(.53,.7,1).multiplyScalar(2.06)
+ // Three.js stores the nadir first. In this Z-up workshop height follows world Z.
+ const w=512,h=256,data=new Float32Array(w*h*4)
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const a=tau*((i+.5)/w-.5),b=pi*((j+.5)/h-.5)
+   const x=cos(a)*cos(b),y=sin(b),z=sin(a)*cos(b)
+   const haze=exp(-3.6*Math.max(0,z)),day=ease((z+.09)/.13)
+   const glow=3.4*Math.max(0,(-4.5*x-10*y+9.25*z)/14.345)**22
+   const cloud=.48*ease((sin(17*x+4*y)+sin(19*y-7*z)+.4*cos(37*x+15*y)-.68)/1.2)
+   const light=day*(1.22*haze+cloud+glow)
+   data.set([.22+day*.15+light,.19+day*.67+.86*light,.16+day*1.65+.59*light,1],4*(j*w+i))
+ }
+ const sky=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType)
+ sky.mapping=T.EquirectangularReflectionMapping
+ sky.colorSpace=T.LinearSRGBColorSpace
+ sky.needsUpdate=true
+ scene.background=scene.environment=sky
  box(fixed,[0,6,-.09],44,41,.18,mat(0xc7b6a4,.29,.095))
  let seed=413
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
