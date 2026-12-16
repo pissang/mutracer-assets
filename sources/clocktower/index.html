@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synchrony · Clock tower</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#110f0e;color:#f4e4d2;font:14px system-ui;display:grid;place-items:center;min-height:100dvh}
+  main {width:min(100vw, calc((100dvh - 64px)*16/9))}
+  canvas {display:block;width:100%;aspect-ratio:16/9}
+  footer {display:flex;align-items:center;gap:16px;height:56px;padding:0 16px}
+  button {border:0;background:none;color:inherit;cursor:pointer;font:inherit;padding:6px 0;min-width:48px}
+  input {flex:1;min-width:50px;accent-color:#e9ae70}
+  output {font-variant-numeric:tabular-nums}
+</style>
+<main>
+  <canvas></canvas>
+  <footer>
+    <button id="toggle">Pause</button>
+    <input type="range" min="0" max="575" value="0" aria-label="Animation frame">
+    <output>0.00 / 24 s</output>
+    <button id="expand">Full screen</button>
+  </footer>
+</main>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three'
+import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js'
+import {setup,frame,output} from './clocktower.mjs'
+
+RectAreaLightUniformsLib.init()
+const {scene,camera}=setup({THREE})
+scene.fog=new THREE.FogExp2(0x998475,scene.userData.mutracerVolumes[0].density)
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true})
+renderer.setSize(1280,720,false)
+renderer.toneMapping=THREE.AgXToneMapping
+renderer.toneMappingExposure=output.display.toneMappingExposure
+const probe=new THREE.CubeCamera(.1,75,new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType}))
+probe.position.set(-2,4,6)
+probe.update(renderer,scene)
+scene.environment=probe.renderTarget.texture
+const toggle=document.querySelector('#toggle'),seek=document.querySelector('input'),time=document.querySelector('output')
+let running=true,start=performance.now(),current=-1
+function draw(i){
+  if(i===current)return
+  current=i
+  frame({scene,camera,t:(i+40)/24})
+  scene.environmentIntensity=.16+.84*scene.children.find(o=>o.isDirectionalLight).intensity/34
+  renderer.render(scene,camera)
+  seek.value=i
+  time.value=(i/24).toFixed(2)+' / 24 s'
+}
+function play(value){
+  running=value
+  toggle.textContent=running?'Pause':'Play'
+  if(value)start=performance.now()-current*1000/24
+}
+toggle.onclick=()=>play(!running)
+seek.oninput=()=>{play(false);draw(+seek.value)}
+document.querySelector('#expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen()
+draw(0)
+renderer.setAnimationLoop(now=>{if(running)draw(Math.floor(Math.max(0,now-start)*.024)%576)})
+</script>
+</html>
