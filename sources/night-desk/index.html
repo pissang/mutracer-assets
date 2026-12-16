@@ -59,7 +59,8 @@
     import { setup, frame, views, output } from './night-desk.mjs'
 
     RectAreaLightUniformsLib.init()
-    const { scene, camera } = setup({ THREE })
+    const loader = new THREE.TextureLoader()
+    const { scene, camera } = await setup({ THREE, load: { texture: (url) => loader.loadAsync(url) } })
     const canvas = document.querySelector('canvas')
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     renderer.setSize(...output.size, false)
@@ -84,6 +85,12 @@
       'Panorama',
       'Behind the monitor',
       'Monitor base',
+      'Screens',
+      'Coffee mug',
+      'Lighthouse print',
+      'Elephant glass', 'Laptop power', 'Display power',
+      'Notebook keyboard',
+      'Display corner',
     ].map((label, t) => {
       const button = document.createElement('button')
       button.textContent = label
