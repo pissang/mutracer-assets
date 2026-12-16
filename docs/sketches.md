@@ -3,8 +3,8 @@
 A sketch is one ES module that builds a Three.js scene in code. The same file:
 
 - opens in the [MuTracer viewer](https://mutracer.meimu-studio.com) as a
-  built-in example, with a timeline, a camera menu, on-screen controls and
-  click scripts;
+  built-in example, with a camera menu, on-screen controls, click scripts and,
+  for an animated sketch, a timeline;
 - renders stills and videos with [`mutracer-node`](https://github.com/pissang/mutracer/tree/dev/cli).
 
 Start from [sketch-template.mjs](./sketch-template.mjs). Its lamp, camera views,
@@ -31,17 +31,18 @@ folder under about 2 MB. Prefer WebP textures at the smallest size that holds up
 
 | Export | Required | Purpose |
 | --- | --- | --- |
-| `output` | yes | Duration, frame rate and render settings |
+| `output` | yes | Render settings, plus duration and frame rate for an animated sketch |
 | `setup(context)` | yes | Builds and returns `{scene, camera}`; may be async |
 | `frame(context)` | yes | Poses the scene for one time and set of control values |
 | `controls` | no | States the viewer user can switch: views, lights, open or closed |
+| `ui` | no | Viewer-only look of the controls: layout, theme and accent |
 | `behavior(context)` | no | Viewer-only script for clicks and per-step simulation |
 
 ### `output`
 
 ```js
 export const output = {
-  duration: 8,            // seconds, > 0; use 1 for a still scene
+  duration: 8,            // seconds, > 0; omit for a still sketch
   fps: 24,                // default 24
   size: [1280, 720], spp: 32, denoise: 'oidn',   // CLI defaults
   render: { bounces: 6, caustics: { lightTracing: true, photonMapping: true } },
@@ -50,7 +51,9 @@ export const output = {
 ```
 
 The viewer uses `duration`, `fps`, `render.bounces`, `render.caustics` and
-`display` as initial settings. The CLI uses every field; see its
+`display` as initial settings. Without `duration` the sketch is a still: the
+viewer shows no timeline, and `frame` always gets `t = 0`. Leave it out when
+nothing moves over time; use controls for the different states instead. The CLI uses every field; see its
 [output schema](https://github.com/pissang/mutracer/blob/dev/native/cli/schema/shot.md#output-and-animation).
 
 ### `setup({THREE, load, mutracer, rng})`
@@ -76,7 +79,7 @@ Keep the objects you need in a `WeakMap` keyed by `scene`, filled in `setup`.
 ```js
 export const controls = {
   view: { type: 'choice', label: 'View', camera: true, options: ['Wide', 'Close'], default: 'Wide' },
-  lamp: { type: 'toggle', label: 'Lamp', default: true, transition: { duration: 0.4, ease: 'inOutSine' } },
+  lamp: { type: 'toggle', label: 'Lamp', icon: 'lamp', default: true, transition: { duration: 0.4, ease: 'inOutSine' } },
   dim:  { type: 'number', label: 'Brightness', min: 0, max: 1, step: 0.05, default: 0.8 },
 }
 ```
@@ -92,11 +95,28 @@ export const controls = {
   seconds across the full range. `ease` is `linear` (default), `step`,
   `inOutSine`, `inOutQuad` or `inOutCubic`. Choices switch immediately.
 - At most one choice has `camera: true`. Its options fill the viewer's camera
-  menu; the others float at the lower left of the viewport.
+  menu and the view stepper of the controls overlay.
+- `icon` adds a symbol beside the label: `car`, `clock`, `door`, `droplet`,
+  `fan`, `flame`, `lamp`, `laptop`, `lightbulb`, `monitor`, `moon`, `music`,
+  `play`, `power`, `sparkles`, `sun` or `wind`. The viewer ignores other names.
 - Open and close, fade and dim with a toggle or number plus a transition,
   then interpolate in `frame`, for example
   `lid.rotation.x = lerp(closed, open, state.lid)`.
-- The CLI always passes the defaults, so `state` is complete in both hosts.
+- The CLI passes the defaults, changed only by `--set name=value`, so `state`
+  is complete in both hosts.
+
+### `ui`
+
+```js
+export const ui = { layout: 'bar', theme: 'dark', accent: '#e8913a' }
+```
+
+- `layout`: `card` (default), a panel at the lower left with every control,
+  or `bar`, a strip along the bottom where toggles with an icon become round
+  buttons. Choose `bar` for a few toggles and many views.
+- `theme`: `light` (default) or `dark` glass.
+- `accent`: a `#rrggbb` color for switches, sliders and pressed buttons. Pick
+  one from the scene, such as the lamp's light.
 
 ### `behavior({THREE, scene, camera, state, set, rng, load})`
 
@@ -182,8 +202,12 @@ toast and in the browser console.
 ```sh
 mutracer-node validate sources/my-sketch/my-sketch.mjs
 mutracer-node still sources/my-sketch/my-sketch.mjs --t 2 --spp 64 -o still.png
+mutracer-node still sources/my-sketch/my-sketch.mjs --set view=Close --set lamp=false -o close.png
 mutracer-node render sources/my-sketch/my-sketch.mjs -o sketch.mp4
 ```
+
+A still sketch renders only with `still` and without `--t`. `--set` takes
+`true` or `false` for a toggle, a number, or a choice's option.
 
 `validate` replays frames and fails if a time does not give the same scene.
 
@@ -198,7 +222,7 @@ mutracer-node render sources/my-sketch/my-sketch.mjs -o sketch.mp4
 ## Checklist
 
 - [ ] One module, no `import`, first-line comment with the up axis and units
-- [ ] `output.duration > 0`; `setup` returns a scene and camera
+- [ ] `output.duration > 0` only if something moves over time; `setup` returns a scene and camera
 - [ ] Lights and background come from the module; nothing relies on the viewer
 - [ ] `frame` gives the same result for the same `t` and `state`, in any order
 - [ ] Controls have labels and defaults; transitions on things that move or fade

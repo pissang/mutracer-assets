@@ -8,23 +8,22 @@ wall images beside it.
 
 ## View
 
-Open **Night Desk** from the MuTracer viewer's Examples. Pick one of 23 views
-from the camera menu, and switch the lamp, monitor and laptop lid with the
-controls at the lower left. For a plain Three.js preview, run
+Open **Night Desk** from the MuTracer viewer's Examples. Step through its 23 views
+and switch the lamp, monitor and laptop lid from the bar at the bottom. For a plain Three.js preview, run
 `python3 -m http.server 8000 --bind 127.0.0.1` here and open
 [index.html](http://127.0.0.1:8000/).
 
 ## Render
 
-Each whole second from 0 to 22 selects one view, in menu order. Native renders
-use light tracing and photon mapping for the glass caustics.
+The sketch is a still. Choose a view by name with `--set`. Native renders use
+light tracing and photon mapping for the glass caustics.
 
 ```sh
-mutracer-node still night-desk.mjs --t 12 --size 3200x1800 --spp 96 -o panorama.png
-mutracer-node still night-desk.mjs --t 18 --spp 128 -o glass.png
+mutracer-node still night-desk.mjs --set view=Panorama --size 3200x1800 --spp 96 -o panorama.png
+mutracer-node still night-desk.mjs --set "view=Elephant glass" --set lamp=false --spp 128 -o glass.png
 ```
 
-Defaults: 1536 × 1024 (3:2) at 64 spp. Use 16:9 for Panorama (12) and Screens (15).
+Defaults: 1536 × 1024 (3:2) at 64 spp. Use 16:9 for Panorama and Screens.
 
 ## Credits
 

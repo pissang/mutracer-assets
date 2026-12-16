@@ -17,7 +17,7 @@ const VIEWS = [
 
 export const controls = {
   view: { type: 'choice', label: 'View', camera: true, options: ['Wide', 'Top', 'Close'], default: 'Wide' },
-  lamp: { type: 'toggle', label: 'Lamp', default: true, transition: { duration: 0.4, ease: 'inOutSine' } },
+  lamp: { type: 'toggle', label: 'Lamp', icon: 'lamp', default: true, transition: { duration: 0.4, ease: 'inOutSine' } },
   spin: { type: 'number', label: 'Spin', min: 0, max: 2, step: 0.1, default: 1 },
 }
 

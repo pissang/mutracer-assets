@@ -69,14 +69,14 @@
     const controls = new OrbitControls(camera, canvas)
     const draw = () => renderer.render(scene, camera)
     controls.addEventListener('change', draw)
-    const buttons = fields.view.options.slice(1).map((label, t) => {
+    const buttons = fields.view.options.map((label, view) => {
       const button = document.createElement('button')
       button.textContent = label
       button.onclick = () => {
-        frame({ camera, t })
+        frame({ camera, state: { view } })
         canvas.style.setProperty('--aspect', camera.aspect)
         renderer.setSize(Math.round(output.size[1] * camera.aspect), output.size[1], false)
-        controls.target.set(...views[t][1])
+        controls.target.set(...views[view][1])
         controls.update()
         buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
         draw()

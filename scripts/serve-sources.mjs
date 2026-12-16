@@ -20,7 +20,7 @@ createServer(async (request, response) => {
   response.setHeader('Access-Control-Allow-Origin', '*');
   response.setHeader('Cache-Control', 'no-cache');
   const file = resolve(join(root, decodeURIComponent(new URL(request.url, 'http://local').pathname)));
-  const info = file.startsWith(root + sep) && await stat(file).catch(() => null);
+  const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null;
   if (request.method !== 'GET' && request.method !== 'HEAD' || !info?.isFile()) {
     response.writeHead(404).end();
     return;

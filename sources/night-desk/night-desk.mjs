@@ -24,9 +24,10 @@ export const views = [
   [[0.39, 0.237, 0.277], [0.555, 0.014, 0.076], 35],
   [[0.299, 0.134, 0.241], [0.485, 0.047, -0.016], 24],
 ]
+export const ui = { layout: 'bar', theme: 'dark', accent: '#e8913a' }
 export const controls = {
-  view: { type: 'choice', label: 'View', camera: true, default: 'Timeline',
-    options: ['Timeline',
+  view: { type: 'choice', label: 'View', camera: true, default: 'Front',
+    options: [
       'Front',
       'Right',
       'Overhead',
@@ -49,24 +50,21 @@ export const controls = {
       'Notebook keyboard',
       'Display corner',
     ] },
-  lamp: { type: 'toggle', label: 'Desk lamp', default: true, transition: { duration: 0.3 } },
-  monitor: { type: 'toggle', label: 'Monitor', default: true, transition: { duration: 0.4 } },
-  lid: { type: 'toggle', label: 'Laptop', default: true, transition: { duration: 1.2, ease: 'inOutSine' } },
+  lamp: { type: 'toggle', label: 'Desk lamp', icon: 'lamp', default: true, transition: { duration: 0.3 } },
+  monitor: { type: 'toggle', label: 'Monitor', icon: 'monitor', default: true, transition: { duration: 0.4 } },
+  lid: { type: 'toggle', label: 'Laptop', icon: 'laptop', default: true, transition: { duration: 1.2, ease: 'inOutSine' } },
 }
 const updates = new WeakMap()
 export const output = {
-  duration: views.length,
-  fps: 1,
   size: [1536, 1024],
   spp: 64,
   render: { bounces: 14, caustics: { lightTracing: true, photonMapping: true } },
   denoise: 'oidn',
   display: { toneMapping: 'agx', toneMappingExposure: 1 },
 }
-export function frame({ scene, camera, t = 0, state }) {
-  if (state) updates.get(scene)(state)
-  if (state?.view) t = state.view - 1
-  const [eye, target, fov, aspect = 1.5, fStop = 0, focusDistance] = views[Math.floor(t) % views.length]
+export function frame({ scene, camera, state }) {
+  if (scene && state) updates.get(scene)(state)
+  const [eye, target, fov, aspect = 1.5, fStop = 0, focusDistance] = views[state?.view ?? 0]
   camera.position.set(...eye)
   camera.lookAt(...target)
   camera.userData.mutracerLens = { fStop, focusDistance: focusDistance ?? camera.position.distanceTo(camera.position.clone().fromArray(target)) }
