@@ -22,7 +22,7 @@ function skyAt(t){
   return a.map((x,j)=>x+(b[j]-x)*u)
 }
 
-export function setup({THREE:T,load}){
+export function setup({THREE:T,load,noise=false}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42.554175,16/9,.04,90)
   const V=(...a)=>new T.Vector3(...a), Z=V(0,0,1),Y=V(0,1,0)
   const polar=(r,a,z=0)=>[r*cos(a),r*sin(a),z]
@@ -536,6 +536,9 @@ export function setup({THREE:T,load}){
   })]
   const mist=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false})
   mist.userData.mutracerVolume={color:[.91,.87,.79],anisotropy:.25,density:.01}
+  if(noise)mist.userData.mutracerVolume.noise={
+    size:[7,2.4,6],coverage:.58,softness:.32,octaves:4,warp:.35
+  }
   const fogBox=new T.Mesh(new T.BoxGeometry(26,20,20.5),mist)
   fogBox.name='Tower mist'
   fogBox.position.set(-3,5,-1.25)

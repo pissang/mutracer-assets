@@ -18,3 +18,7 @@ To inspect the motion, run `python3 -m http.server 8000 --bind 127.0.0.1`
 in this directory and open [the preview](http://127.0.0.1:8000/).
 The preview loads Three.js from a CDN and uses standard materials and distance fog.
 MuTracer loads the embedded MaterialX graphs and renders volumetric scattering.
+
+For MuTracer WebGPU, call `setup({THREE, load, noise: true})` to vary the
+fog density in world space. The native CLI supports only uniform fog, so
+leave `noise` off (the default) for CLI renders.
