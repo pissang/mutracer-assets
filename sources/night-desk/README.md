@@ -3,7 +3,7 @@
 ![A dark oak desk with the MuTracer editor on the monitor and the homepage on the laptop](./panorama.webp)
 
 [Night Desk](./night-desk.mjs) builds a Three.js scene with 23 camera views.
-Keep the screen images (`editor.png`, `desktop.png`), keyboard legends (`key-legends.png`), print (`lighthouse.png`) and wall maps (`wall-normal.jpg`, `wall-roughness.jpg`) beside the module.
+Keep the screen images (`editor.webp`, `desktop.webp`), keyboard legends (`key-legends.webp`), print (`lighthouse.webp`) and wall maps (`wall-normal.jpg`, `wall-roughness.webp`) beside the module.
 The screens use static screenshots. Choose **Screens** to see the desk inside the editor.
 
 ## Explore the desk
@@ -15,7 +15,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open [the preview](http://127.0.0.1:8000/), select a view, then drag to orbit or scroll to zoom.
-The preview loads Three.js from jsDelivr and uses WebGL. It does not render caustics. Lighting, depth of field and reflections differ from the path-traced renders.
+The preview loads Three.js from jsDelivr and uses WebGL. It omits depth of field and caustics. Lighting and reflections differ from the path-traced renders.
 
 ## Render stills
 

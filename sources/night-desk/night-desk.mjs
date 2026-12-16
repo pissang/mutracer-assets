@@ -7,12 +7,12 @@ export const views = [
   [[-0.33, 0.442, 0.39], [-0.59, 0.39, -0.31], 36],
   [[-0.062, 0.43, 0.45], [0, 0.02, 0.15], 32],
   [[0.063, 0.228, 0.256], [0.249, 0.026, 0.15], 26],
-  [[0.293, 0.325, 0.627], [0.59, 0.098, 0.065], 35],
+  [[0.30, 0.166, 0.30], [0.485, 0.04, 0.005], 24, 1.5, 4, 0.39133],
   [[0.26, 0.32, 0.201], [0.253, 0.025, 0.15], 31],
   [[0.083, 0.166, 0.048], [0.253, 0.026, 0.15], 25],
   [[-0.137, 0.224, 0.246], [-0.097, 0.032, 0.148], 29],
   [[-0.62, 0.505, 0.072], [-0.455, 0.46, -0.279], 35],
-  [[0.35, 0.71, 2.95], [0, 0.27, 0], 26.5, 16 / 9],
+  [[0.294, 0.6396, 2.478], [0, 0.27, 0], 26.5, 16 / 9, 3.5],
   [[0.302, 0.513, -0.252], [0.03, 0.393, -0.219], 38],
   [[0.05, 0.194, 0.38], [0.03, 0.099, -0.195], 32],
   [[0.32, 0.49, 1.24], [0.145, 0.257, 0], 32, 16 / 9],
@@ -34,10 +34,10 @@ export const output = {
   display: { toneMapping: 'agx', toneMappingExposure: 1 },
 }
 export function frame({ camera, t = 0 }) {
-  const [eye, target, fov, aspect = 1.5, fStop = 0] = views[Math.floor(t) % views.length]
+  const [eye, target, fov, aspect = 1.5, fStop = 0, focusDistance] = views[Math.floor(t) % views.length]
   camera.position.set(...eye)
   camera.lookAt(...target)
-  camera.userData.mutracerLens = { fStop, focusDistance: camera.position.distanceTo(camera.position.clone().fromArray(target)) }
+  camera.userData.mutracerLens = { fStop, focusDistance: focusDistance ?? camera.position.distanceTo(camera.position.clone().fromArray(target)) }
   camera.aspect = aspect
   camera.fov = fov
   camera.updateProjectionMatrix()
@@ -117,8 +117,8 @@ function mountainPrint(T) {
 
 export async function setup({ THREE: T, load }) {
   const [editor, homepage, keyPrint, coast, wallNormal, wallRoughness] = await Promise.all([
-    load.texture('./editor.png'), load.texture('./desktop.png'), load.texture('./key-legends.png'), load.texture('./lighthouse.png'),
-    load.texture('./wall-normal.jpg'), load.texture('./wall-roughness.jpg'),
+    load.texture('./editor.webp'), load.texture('./desktop.webp'), load.texture('./key-legends.webp'), load.texture('./lighthouse.webp'),
+    load.texture('./wall-normal.jpg'), load.texture('./wall-roughness.webp'),
   ])
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(30, 1.5, 0.04, 12)
