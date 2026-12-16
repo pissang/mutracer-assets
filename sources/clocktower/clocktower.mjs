@@ -534,7 +534,12 @@ export function setup({THREE:T,load}){
     else o.lookAt(...target)
     return o
   })]
-  scene.userData.mutracerVolumes=[{bounds:{min:[-16,-5,-11.5],max:[10,15,9]},color:[.91,.87,.79],anisotropy:.25,density:.01}]
+  const mist=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false})
+  mist.userData.mutracerVolume={color:[.91,.87,.79],anisotropy:.25,density:.01}
+  const fogBox=new T.Mesh(new T.BoxGeometry(26,20,20.5),mist)
+  fogBox.name='Tower mist'
+  fogBox.position.set(-3,5,-1.25)
+  scene.add(fogBox)
   const point=V(),cameraTracks=shots[0].map((_,k)=>shots.map(p=>p[k]))
   updates.set(scene,i=>{
     const t=i/fps,a=phase[i]*tau/60,beat=ticks[i]%48*pi/24
