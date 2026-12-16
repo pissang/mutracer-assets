@@ -1,20 +1,24 @@
 # Clocktower
 
-[clocktower.mjs](./clocktower.mjs) builds the tower, clockwork, pendulum,
-camera and day-to-night lighting in Three.js. No models or textures are required.
+[clocktower.mjs](./clocktower.mjs) builds a clock tower with its clockwork,
+pendulum, camera move and day-to-night lighting in Three.js, with MaterialX
+metals and volumetric mist. It needs no models or textures.
 
-**Render frames 40–615 inclusive** for a 24-second loop at 24 fps.
-The 40 extra frames at each end give the temporal denoiser motion across the cut.
+## View
+
+Open **Clocktower** from the MuTracer viewer's Examples. For a plain Three.js
+preview with standard materials and distance fog, run
+`python3 -m http.server 8000 --bind 127.0.0.1` here and open
+[index.html](http://127.0.0.1:8000/).
+
+## Render
+
+**Frames 40–615** at 24 fps make one 24-second loop, with 40 frames of motion
+on each side for the temporal denoiser.
 
 ```sh
 mutracer-node render clocktower.mjs --frames 40-615 -o clocktower.mp4
 ```
 
-Use a MuTracer CLI with Three.js volume conversion and hardware ray tracing.
-The defaults are 1920×1080, 8 samples per pixel, 6 bounces and temporal denoising.
-For a faster preview, add `--size 640x360 --spp 2`.
-
-To inspect the motion, run `python3 -m http.server 8000 --bind 127.0.0.1`
-in this directory and open [the preview](http://127.0.0.1:8000/).
-The preview loads Three.js from a CDN and uses standard materials and distance fog.
-MuTracer loads the embedded MaterialX graphs and renders volumetric scattering.
+Defaults: 1920 × 1080, 8 spp, 6 bounces, hardware ray tracing and temporal
+denoising. Add `--size 640x360 --spp 2` for a quick preview.

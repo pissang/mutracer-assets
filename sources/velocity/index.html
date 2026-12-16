@@ -1,0 +1,32 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velocity</title>
+<style>
+  body { margin: 0; background: #101216; display: grid; place-items: center; height: 100vh }
+  canvas { width: min(100vw, 177.78vh); height: auto }
+</style>
+<script type="module">
+  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js'
+  import { setup, frame } from './velocity.mjs'
+
+  const { scene, camera } = setup({ THREE })
+  const renderer = new THREE.WebGLRenderer({ antialias: true })
+  renderer.setSize(1280, 720, false)
+  renderer.toneMapping = THREE.AgXToneMapping
+  renderer.toneMappingExposure = 0.52
+  document.body.append(renderer.domElement)
+
+  // Capture the workshop once for reflections in the browser preview.
+  const probe = new THREE.CubeCamera(0.1, 70, new THREE.WebGLCubeRenderTarget(256))
+  probe.position.set(1, 8, 3.5)
+  probe.update(renderer, scene)
+  scene.environment = probe.renderTarget.texture
+
+  let start
+  renderer.setAnimationLoop(now => {
+    start ??= now
+    const t = 1 + ((now - start) / 1000) % 24
+    frame({ scene, camera, t })
+    renderer.render(scene, camera)
+  })
+</script>
