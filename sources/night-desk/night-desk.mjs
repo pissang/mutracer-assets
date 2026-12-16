@@ -1,34 +1,43 @@
 // Night desk. Dimensions in centimetres inside the furniture group, cameras in metres.
 export const views = [
-  [[-0.025, 0.51, 1.88], [0, 0.31, 0.04], 29],
-  [[0.67, 0.57, 1.27], [0.08, 0.29, 0.07], 36],
-  [[-0.59, 0.99, 0.97], [-0.084, 0.19, 0.1], 36],
+  [[-0.025, 0.51, 2.58], [0, 0.33, 0.04], 29],
+  [[0.47, 0.82, 2.34], [0, 0.32, 0.07], 36],
+  [[-0.49, 1.12, 1.08], [0, 0.19, 0.1], 36],
   [[0.3, 0.31, 0.69], [0.077, 0.041, 0.14], 35],
-  [[0.075, 0.442, 0.39], [0.377, 0.39, -0.27], 36],
+  [[-0.33, 0.442, 0.39], [-0.59, 0.39, -0.31], 36],
   [[-0.062, 0.43, 0.45], [0, 0.02, 0.15], 32],
   [[0.063, 0.228, 0.256], [0.249, 0.026, 0.15], 26],
-  [[-0.198, 0.42, 0.805], [-0.397, 0.136, 0.088], 39],
+  [[0.293, 0.325, 0.627], [0.59, 0.098, 0.065], 35],
   [[0.26, 0.32, 0.201], [0.253, 0.025, 0.15], 31],
   [[0.083, 0.166, 0.048], [0.253, 0.026, 0.15], 25],
   [[-0.137, 0.224, 0.246], [-0.097, 0.032, 0.148], 29],
-  [[0.361, 0.541, 0.112], [0.534, 0.476, -0.239], 35],
-  [[0, 0.62, 2.55], [0, 0.356, 0], 22.9, 16 / 9],
-  [[0.052, 0.513, -0.252], [-0.22, 0.393, -0.219], 38],
-  [[0.05, 0.194, 0.38], [-0.22, 0.099, -0.195], 32],
+  [[-0.62, 0.505, 0.072], [-0.455, 0.46, -0.279], 35],
+  [[0.35, 0.71, 2.95], [0, 0.27, 0], 26.5, 16 / 9],
+  [[0.302, 0.513, -0.252], [0.03, 0.393, -0.219], 38],
+  [[0.05, 0.194, 0.38], [0.03, 0.099, -0.195], 32],
+  [[0.32, 0.49, 1.24], [0.145, 0.257, 0], 32, 16 / 9],
+  [[-0.61, 0.257, 0.47], [-0.62, 0.053, 0.04], 29, 1.5, 6.3],
+  [[0.435, 0.443, 0.03], [0.555, 0.429, -0.36], 33],
+  [[-0.38, 0.215, 0.532], [-0.49, 0.044, 0.145], 32],
+  [[0.21, 0.71, 0.233], [0.415, 0.057, -0.185], 39],
+  [[0.568, 0.597, -0.338], [0.297, 0.127, -0.208], 50],
+  [[0.39, 0.237, 0.277], [0.555, 0.014, 0.076], 35],
+  [[0.299, 0.134, 0.241], [0.485, 0.047, -0.016], 24],
 ]
 export const output = {
   duration: views.length,
   fps: 1,
   size: [1536, 1024],
   spp: 64,
-  render: { bounces: 6 },
+  render: { bounces: 14, caustics: { lightTracing: true, photonMapping: true } },
   denoise: 'oidn',
   display: { toneMapping: 'agx', toneMappingExposure: 1 },
 }
 export function frame({ camera, t = 0 }) {
-  const [eye, target, fov, aspect = 1.5] = views[Math.floor(t) % views.length]
+  const [eye, target, fov, aspect = 1.5, fStop = 0] = views[Math.floor(t) % views.length]
   camera.position.set(...eye)
   camera.lookAt(...target)
+  camera.userData.mutracerLens = { fStop, focusDistance: camera.position.distanceTo(camera.position.clone().fromArray(target)) }
   camera.aspect = aspect
   camera.fov = fov
   camera.updateProjectionMatrix()
@@ -64,82 +73,53 @@ function texture(T, w, h, pixel) {
   return map
 }
 
-// Layered ridges, moonlit ripples and a separate ink-on-paper colourway.
-function landscape(T, print) {
-  const w = print ? 640 : 1280,
-    h = print ? 700 : 720
+function mountainPrint(T) {
+  const w = 640, h = 700
   const ridges = Array.from({ length: 5 }, (_, l) =>
     Array.from({ length: w }, (_, i) => {
       const x = i / w
       let y = 0.34 + l * 0.093 + 0.054 * sin(9 * x + l * 2) + 0.031 * cos(16 * x + 4 * l)
       for (let f = 8; f < 950; f *= 2.12) y += ((noise(x * f + 1.13, 37 + l) - 0.5) * 1.47) / f
       if (l >= 3) y -= hash(i, l) * 0.025
-      return print ? y * 1.24 : Math.min(0.733, y)
+      return y * 1.24
     })
   )
   return texture(T, w, h, (x, y, i, j) => {
-    const grain = hash(i, j),
-      water = !print && y > 0.74
-    const a = water ? clamp(x + 0.027 * (noise(x * 18, y * 390) - 0.5)) : x
-    const b = water ? 1.48 - y + (hash(j, 13) - 0.5) * 0.034 : y
-    const d = hypot(((a - 0.68) * w) / h, b - (print ? 0.295 : 0.163))
-    let c = print ? [246, 220, 176] : blend([3, 9, 31], [25, 84, 158], b * 1.45)
-    if (!print) {
-      c = blend(c, [137, 185, 253], 0.75 * Math.exp(-d * 12) + (grain > 0.998 ? grain * 0.75 : 0))
-      if (d < 0.031) c = [237, 247, 255]
-    } else if (d < 0.164) c = blend([173, 43, 14], [255, 142, 51], b * 3 - 0.35)
-    for (let l = 0; l < 5; l++) {
-      const r = ridges[l],
-        k = Math.min(w - 1, floor(a * w)),
-        depth = b - r[k]
-      if (depth < 0) continue
-      if (print) {
-        c = blend(
-          [13, 39, 56],
-          [245, 218, 172],
-          0.46 - 0.121 * l + (b - (0.34 + l * 0.093) * 1.24) * 2.2 + noise(a * 5, b * 18) * 0.11
-        )
-      } else {
-        const slope =
-          noise(a * 31 + b * 17, b * 14) + 0.52 * noise(a * 85 - b * 63, b * 23) + 0.26 * noise(a * 186 + b * 145, b * 97)
-        const snow = clamp((0.46 - b) * 4 + noise(a * 130, b * 60) * 0.45 - 0.24) * clamp((slope - 0.69) * 1.36)
-        c = blend(
-          [
-            [22, 60, 114],
-            [15, 54, 116],
-            [6, 30, 76],
-            [3, 15, 42],
-            [2, 8, 22],
-          ][l],
-          [154, 193, 248],
-          snow
-        )
-      }
+    const grain = hash(i, j)
+    const d = hypot(((x - 0.68) * w) / h, y - 0.295)
+    let c = d < 0.164 ? blend([173, 43, 14], [255, 142, 51], y * 3 - 0.35) : [246, 220, 176]
+    for (let l = 0; l < ridges.length; l++) {
+      if (y < ridges[l][i]) continue
+      c = blend(
+        [13, 39, 56],
+        [245, 218, 172],
+        0.46 - 0.121 * l + (y - (0.34 + l * 0.093) * 1.24) * 2.2 + noise(x * 5, y * 18) * 0.11
+      )
     }
-    if (water)
-      c = blend(blend(c, [0, 12, 34], 0.36), [117, 176, 247], 0.08 * grain + Math.exp(-abs(a - 0.68) * 48) * hash(j, 6) ** 3)
-    if (print) {
-      // A crooked trunk and tiers of windswept needles.
-      const trunk = (t) => 0.14 + 0.056 * sin(11 * t) - 0.25 * (t - 0.51)
-      if (y > 0.354 && abs(x - trunk(y)) < 0.004 + 0.036 * (y - 0.35)) c = [15, 31, 39]
-      for (let n = 0; n < 9; n++) {
-        const base = 0.4 + n * 0.063,
-          length = (n % 2 ? -1 : 1) * (0.16 + 0.032 * n)
-        const u = (x - trunk(base)) / length
-        if (u < 0 || u > 1) continue
-        const v = y - base + 0.054 * u + 0.018 * sin(5 * u)
-        if (
-          abs(v) < 0.008 * (1 - u) ||
-          (u > 0.27 && abs(v + 0.017) < 0.041 * Math.sin(4.3 * (u - 0.27)) * (0.48 + noise(x * 52, y * 76) + grain * 0.31))
-        )
-          c = [12, 34, 47]
-      }
+    // A crooked trunk and tiers of windswept needles.
+    const trunk = (t) => 0.14 + 0.056 * sin(11 * t) - 0.25 * (t - 0.51)
+    if (y > 0.354 && abs(x - trunk(y)) < 0.004 + 0.036 * (y - 0.35)) c = [15, 31, 39]
+    for (let n = 0; n < 9; n++) {
+      const base = 0.4 + n * 0.063,
+        length = (n % 2 ? -1 : 1) * (0.16 + 0.032 * n)
+      const u = (x - trunk(base)) / length
+      if (u < 0 || u > 1) continue
+      const v = y - base + 0.054 * u + 0.018 * sin(5 * u)
+      if (
+        abs(v) < 0.008 * (1 - u) ||
+        (u > 0.27 && abs(v + 0.017) < 0.041 * Math.sin(4.3 * (u - 0.27)) * (0.48 + noise(x * 52, y * 76) + grain * 0.31))
+      )
+        c = [12, 34, 47]
     }
-    return c.map((v) => v + (grain - 0.5) * (print ? 21 : 5))
+    return c.map((v) => v + (grain - 0.5) * 21)
   })
 }
 
-export function setup({ THREE: T }) {
+export async function setup({ THREE: T, load }) {
+  const [editor, homepage, keyPrint, coast, wallNormal, wallRoughness] = await Promise.all([
+    load.texture('./editor.png'), load.texture('./desktop.png'), load.texture('./key-legends.png'), load.texture('./lighthouse.png'),
+    load.texture('./wall-normal.jpg'), load.texture('./wall-roughness.jpg'),
+  ])
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(30, 1.5, 0.04, 12)
   function put(parent, obj, x = 0, y = 0, z = 0) {
@@ -195,20 +175,250 @@ export function setup({ THREE: T }) {
     o.quaternion.setFromUnitVectors(vec(0, 1, 0), axis.normalize())
     return o
   }
-  function cord(p, m, points, r) {
+  function cord(p, m, points, r, segments = 48, sides = 12) {
     const path = new T.CatmullRomCurve3(points.map((v) => vec(...v)))
-    return mesh(p, new T.TubeGeometry(path, 48, r, 12, false), m)
+    return mesh(p, new T.TubeGeometry(path, segments, r, sides, false), m)
   }
   const walnut = texture(T, 1536, 896, (x, y, i, j) => {
     const v = y + 0.009 * sin(x * 7 + y * 22) + noise(x * 4, y * 11) * 0.011
     const t = 0.46 * noise(x * 3, v * 47) + 0.32 * noise(x * 9, v * 300) + 0.17 * noise(x * 26, v * 720) + 0.1 * hash(i, j)
-    return blend([35, 17, 13], [90, 59, 42], t)
+    return blend([38, 21, 17], [110, 72, 54], t)
   })
   const wood = mat(0xffffff, 0.49, 0, { map: walnut })
-  box(root, mat(0xeae8e5, 0.38), 0, -1.6, 0, 140, 3.2, 72, 0.44)
-  box(root, wood, 0, 39, -35, 140, 84, 2)
-  box(root, wood, 0, 79, 0, 140, 3, 72, 0.3)
-  for (const s of [-1, 1]) box(root, wood, s * 69, 39, 0, 2, 78, 72, 0.24)
+  const paint = texture(T, 1536, 1024, (x, y, i, j) => {
+    const t = 0.45 * noise(x * 7, y * 5) + 0.15 * noise(x * 54, y * 36) + 0.4 * hash(i, j)
+    const fade = clamp(16 * Math.min(x, y, 1 - x, 1 - y))
+    return blend([61, 66, 71], [80, 85, 90], 0.5 + fade * (t - 0.5))
+  })
+  // White Plaster 02 by Rob Tuytel, Poly Haven (CC0). One repeat covers one metre.
+  for (const map of [wallNormal, wallRoughness]) {
+    map.colorSpace = T.NoColorSpace
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.flipY = true
+    map.generateMipmaps = true
+    map.minFilter = T.LinearMipmapLinearFilter
+    map.magFilter = T.LinearFilter
+    map.needsUpdate = true
+  }
+  paint.wrapS = paint.wrapT = T.RepeatWrapping
+  function wallFinish(color) {
+    return mat(color, 0.8, 0, {
+      map: paint, normalMap: wallNormal, normalScale: new T.Vector2(0.85, 0.85), roughnessMap: wallRoughness,
+    })
+  }
+  const grain = texture(T, 2048, 1024, (x, y, i, j) => {
+    const v = y + 0.015 * noise(5 * x, 14 * y) + 0.004 * sin(14 * x + y * 26)
+    const pores = noise(92 * x, v * 850)
+    const t = 0.35 * noise(4 * x, v * 24) + 0.29 * noise(11 * x, v * 138)
+      + 0.18 * noise(24 * x, v * 470) + 0.18 * hash(i, j) - 0.24 * pores ** 5
+    return blend([57, 36, 24], [151, 110, 78], t)
+  })
+  const finish = texture(T, 1024, 512, (x, y, i, j) => {
+    const pore = noise(x * 50, (y + 0.015 * noise(x * 5, y * 14)) * 390)
+    const value = 168 + 52 * pore + 20 * hash(i, j)
+    return [value, value, value]
+  })
+  finish.colorSpace = T.NoColorSpace
+  const oak = mat(0xffffff, 0.37, 0, { map: grain, roughnessMap: finish })
+  function studyCorner() {
+    const room = group(root, 'Study')
+    const wallZ = -38
+    const enamel = mat(0x555456, 0.44, 0.24)
+    const framePaint = mat(0x47464b, 0.41, 0.26)
+    const floorY = -74
+    const width = 160
+    const corner = -width / 2
+    const trim = mat(0x282627, 0.57)
+    const rear = box(room, wallFinish(0xffffff), 40, 76, wallZ - 2, 460, 308, 4)
+    const sideWall = box(room, wallFinish(0xdad8d5), corner - 2, 76, 154, 4, 308, 400)
+    for (const [wall, width] of [[rear, 4.6], [sideWall, 4]]) {
+      const uv = wall.geometry.attributes.uv
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * width, uv.getY(i) * 3.08)
+    }
+    box(room, trim, 40, floorY + 4, wallZ + 0.7, 460, 8, 1.4, 0.17)
+    box(room, trim, corner + 0.7, floorY + 4, 154, 1.4, 8, 400, 0.17)
+    function woodBoard(parent, material, x, y, z, width, height, depth, edge, offset) {
+      const board = box(parent, material, x, y, z, width, height, depth, edge)
+      board.geometry = board.geometry.clone()
+      const { position, uv } = board.geometry.attributes
+      for (let j = 0; j < position.count; j++) {
+        uv.setXY(j, 0.5 + position.getX(j) / width, offset + (position.getY(j) - position.getZ(j)) / 100)
+      }
+      return board
+    }
+    for (let i = 0; i < 24; i++) {
+      woodBoard(room, wood, 0, floorY - 1, wallZ + 9 + i * 18, 540, 2, 17.94, 0.07, 0.12 + 0.75 * hash(i, 22))
+    }
+    const shelfY = 78
+    woodBoard(room, oak, 0, shelfY, wallZ + 8, 154, 3, 16, 0.32, 0.43)
+    box(room, black, 0, shelfY - 1.65, wallZ + 12, 146, 0.32, 1.64, 0.14)
+    const table = group(root, 'Writing desk')
+    woodBoard(table, oak, 0, -1.6, 0, width, 3.2, 72, 0.44, 0.5)
+    box(table, framePaint, 0, -6, -6, 144, 5.4, 9, 0.46)
+    box(table, framePaint, 0, -7, -26, 108, 6, 12, 0.65)
+    for (const side of [-1, 1]) {
+      const leg = group(table, 'Lift column', side * 69, 0, 0)
+      box(leg, framePaint, 0, -4.4, 0, 9, 2.6, 58, 0.55)
+      box(leg, enamel, 0, -19, -4, 7, 28, 9, 0.7)
+      box(leg, framePaint, 0, -44, -4, 6.55, 23, 8.55, 0.62)
+      box(leg, enamel, 0, -62, -4, 6.13, 18, 8.13, 0.58)
+      for (const y of [-33, -55.5]) box(leg, alloy, 0, y, -4, 6.7, 0.34, 8.65, 0.16)
+      box(leg, enamel, 0, -71.7, 0, 8.2, 3.18, 64, 1.18)
+      for (const z of [-27, 27]) rod(leg, rubber, [0, floorY, z], [0, -73, z], 2.46)
+    }
+    // Height controller tucked under the front edge.
+    box(table, black, 65, -4.3, 33, 13, 2.2, 5, 0.52)
+    for (let i = 0; i < 4; i++) box(table, alloy, 65.5 + 1.47 * i, -4.32, 35.5, 1.04, 0.66, 0.15, 0.07)
+    box(table, mat(0x233140, 0.5, 0, { emissive: 0x6b9dcc }), 61.65, -4.3, 35.51, 2.8, 0.43, 0.08)
+  }
+  studyCorner()
+  function coffeeMug() {
+    const cup = group(root, 'Coffee mug', -62, 0, 4)
+    cup.rotation.y = 0.38
+    const glaze = mat(0xafa99e, 0.235)
+    const clay = mat(0xa37f62, 0.74)
+    function lathe(material, profile) {
+      const shape = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), material === glaze ? 480 : 144)
+      if (material === glaze) {
+        const p = shape.attributes.position
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), z = p.getZ(i), y = p.getY(i)
+          if (i % profile.length > 8) continue
+          const flute = 0.5 + 0.5 * cos(40 * Math.atan2(x, z))
+          const fade = clamp((y - 0.85) / 0.75) * clamp((8.6 - y) / 0.85)
+          const scale = 1 - 0.027 * flute ** 2 * fade
+          p.setXYZ(i, x * scale, y, z * scale)
+        }
+        shape.computeVertexNormals()
+      }
+      mesh(cup, shape, material, 0, 0, 0)
+    }
+    lathe(clay, [[0, 0.18], [2.86, 0.18], [2.96, 0.02], [3.05, 0], [3.44, 0], [3.53, 0.1], [3.55, 0.68]])
+    lathe(glaze, [
+      [3.55, 0.68], [3.77, 0.71], [3.94, 0.89], [4.02, 1.21], [4.04, 1.72], [4.12, 7.7], [4.13, 8.19], [4.13, 8.6],
+      [4.13, 8.9], [4.16, 9.25], [4.14, 9.35], [4.07, 9.41], [3.98, 9.42],
+      [3.89, 9.39], [3.83, 9.31], [3.82, 9.24], [3.68, 1.54], [3.56, 1.17], [3.28, 0.91], [2.85, 0.83], [0, 0.83],
+    ])
+    lathe(mat(0xf3e5c7, 0.25), [[3.808, 9.24], [3.667, 1.55], [3.54, 1.17], [0, 1.1]])
+    const handle = new T.CubicBezierCurve3(vec(-3.97, 7.6, 0), vec(-8.19, 8.63, 0), vec(-7.44, 2.55, 0), vec(-3.92, 2.23, 0))
+    mesh(cup, new T.TubeGeometry(handle, 72, 0.52, 28, false), glaze, 0, 0, 0)
+    lathe(mat(0x251008, 0.12), [[3.8, 7.95], [3.74, 7.87], [3.58, 7.84], [0, 7.84]])
+    const foam = mat(0xb8783d, 0.34)
+    for (let i = 0; i < 72; i++) {
+      const angle = -1.8 + hash(i, 1) * 1.4
+      const radius = 3.64 + hash(i, 2) * 0.09
+      mesh(cup, new T.SphereGeometry(0.018 + 0.052 * hash(i, 3), 10, 6), foam,
+        radius * cos(angle), 7.87, radius * sin(angle))
+    }
+  }
+  function memoRail() {
+    const rail = group(root, 'Memo rail', 56, 49, -38)
+    box(rail, alloy, 0, 0, 0.64, 31, 1.12, 1.28, 0.22)
+    const note = group(rail, 'Sketch', -6.8, -7.2, 1.36)
+    note.rotation.z = 0.06
+    box(note, mat(0xe9dfc7, 0.89), 0, 0, 0, 12.4, 16, 0.07, 0.03)
+    coast.colorSpace = T.SRGBColorSpace
+    coast.flipY = true
+    coast.needsUpdate = true
+    mesh(note, new T.PlaneGeometry(10.6, 13.25), mat(0xffffff, 0.65, 0, { map: coast }), 0, 0.53, 0.05)
+    const swatch = group(rail, 'Color study', 6.74, -5.5, 1.38)
+    swatch.rotation.z = -0.09
+    box(swatch, mat(0xf7f0e2, 0.84), 0, 0, 0, 10.6, 12.6, 0.07, 0.03)
+    for (const [i, color] of [0x314556, 0x627c80, 0xc1b49a, 0xb06c42].entries())
+      box(swatch, mat(color, 0.89), 0, 3.6 - i * 2.36, 0.05, 8.4, 2.24, 0.025)
+    for (const x of [-6.8, 6.74]) rod(rail, brass, [x, 0, 1.42], [x, 0, 1.94], 0.81, 0.76)
+  }
+  coffeeMug()
+  function elephantGlass() {
+    const glass = group(root, 'Elephant glass', -47.5, 0, 14.5)
+    glass.rotation.y = 0.32
+    const crystal = new T.MeshPhysicalMaterial({
+      color: 0xffffff, transmission: 1, thickness: 0.003, roughness: 0.012,
+      ior: 1.51, side: T.DoubleSide, attenuationColor: 0xcce4dc, attenuationDistance: 0.32,
+    })
+    // A single closed shell, from the recessed underside over the lip to the inner floor.
+    const radial = 5.2 / 4.52
+    const vertical = 9.4 / 11.49
+    const glassPoint = ([r, h]) => new T.Vector2(r * radial, h * vertical)
+    const profile = [
+      [0, 0.14], [2.87, 0.14], [3.04, 0.105], [3.17, 0.018], [3.23, 0], [3.48, 0],
+      [3.58, 0.035], [3.67, 0.13], [3.74, 0.34], [3.78, 0.72], [3.8, 1],
+      [3.98, 9.8], [4.01, 10.15], [4.08, 10.46], [4.21, 10.79], [4.39, 11.09],
+      [4.49, 11.24], [4.52, 11.32], [4.51, 11.39], [4.47, 11.46], [4.39, 11.49],
+      [4.32, 11.48], [4.26, 11.44], [4.23, 11.36], [4.21, 11.29], [4.06, 11.02],
+      [3.92, 10.68], [3.84, 10.33], [3.8, 9.8], [3.61, 1.18], [3.58, 0.98],
+      [3.5, 0.83], [3.37, 0.72], [3.12, 0.66], [2.65, 0.64], [0, 0.64],
+    ]
+    mesh(glass, new T.LatheGeometry(profile.map(glassPoint), 256), crystal, 0, 0, 0)
+    const water = new T.MeshPhysicalMaterial({
+      color: 0xffffff, transmission: 1, thickness: 0.06, roughness: 0, ior: 1.333, side: T.DoubleSide,
+    })
+    const liquid = [[0, 0.645], [2.64, 0.645], [3.11, 0.666], [3.36, 0.726], [3.49, 0.84],
+      [3.57, 0.99], [3.604, 1.18], [3.766, 8.72], [3.71, 8.66], [3.55, 8.63], [0, 8.63]]
+    mesh(glass, new T.LatheGeometry(liquid.map(glassPoint), 256), water, 0, 0, 0)
+    const ink = mat(0xac4936, 0.34)
+    const enamel = mat(0xffe6c4, 0.4)
+    // Wrap the screen print around the tapered outside of the glass.
+    function wrap(x, y) {
+      const radius = (3.8 + (y / vertical - 1) * 0.18 / 8.8) * radial + 0.016
+      return vec(radius * sin(x / (3.9 * radial)), y, radius * cos(x / (3.9 * radial)))
+    }
+    function print(points, fill, width = 0.036) {
+      const path = new T.CatmullRomCurve3(points.map(([x, y]) => vec(x, y - 0.79, 0)), !!fill, 'centripetal')
+      const samples = path.getPoints(points.length * 5)
+      const outline = new T.CatmullRomCurve3(samples.map(({x,y}) => wrap(x, y)))
+      mesh(glass, new T.TubeGeometry(outline, samples.length, width, 7, !!fill), ink, 0, 0, 0)
+      if (!fill) return
+      const shape = new T.Shape(samples.map(({x,y}) => new T.Vector2(x, y)))
+      const geometry = new T.ShapeGeometry(shape)
+      const pos = geometry.attributes.position
+      // Subdivide long triangles before bending so their chords stay outside the glass.
+      const vertices = []
+      function triangle(a, b, c) {
+        if (Math.abs(a.x - b.x) > 0.45) {
+          const m = a.clone().lerp(b, 0.5)
+          triangle(a, m, c)
+          triangle(m, b, c)
+        } else if (Math.abs(b.x - c.x) > 0.45) triangle(b, c, a)
+        else if (Math.abs(c.x - a.x) > 0.45) triangle(c, a, b)
+        else for (const p of [a,b,c]) vertices.push(...wrap(p.x, p.y).toArray())
+      }
+      const vertex = (i) => vec().fromBufferAttribute(pos, geometry.index.getX(i))
+      for (let i = 0; i < geometry.index.count; i += 3) triangle(vertex(i), vertex(i+1), vertex(i+2))
+      const face = new T.BufferGeometry()
+      face.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+      face.computeVertexNormals()
+      mesh(glass, face, fill, 0, 0, 0)
+    }
+    function inscription(text, y, height, spacing) {
+      const strokes = text.split('').map((c) => c === ' ' ? null : stamp(c))
+      const scale = height / 66
+      const widths = strokes.map((g) => g ? 2 * g.boundingBox.max.x * scale : height * 0.64)
+      let left = -(widths.reduce((sum, w) => sum + w, 0) + spacing * (text.length - 1)) / 2
+      for (const [i, stroke] of strokes.entries()) {
+        const x = left + widths[i] / 2
+        left += widths[i] + spacing
+        if (!stroke) continue
+        const part = mesh(glass, stroke, ink, ...wrap(x, y).toArray())
+        part.scale.setScalar(scale)
+        part.rotation.set(-0.0204 * radial / vertical, x / (3.9 * radial), 0, 'YXZ')
+      }
+    }
+    inscription('CAPTAIN GEORGE', 7.04, 0.319, 0.075)
+    inscription('PINK ELEPHANT', 1.96, 0.365, 0.133)
+    inscription('BLEND', 1.32, 0.232, 0.146)
+    print([[-2.07,5.8],[-2.42,5.33],[-2.55,4.35],[-2.73,4.1]], null)
+    print([[-2.23,5.12],[-2.16,5.81],[-1.65,6.25],[-0.4,6.36],[0.63,6.38],[1.12,6.73],
+      [1.88,6.64],[2.25,6.14],[2.27,5.17],[2.37,4.3],[2.58,4.39],[2.69,4.24],[2.46,3.97],
+      [2.12,4.02],[1.87,4.54],[1.7,5.1],[1.26,4.83],[1.22,3.57],[0.51,3.54],[0.42,4.43],
+      [-0.93,4.43],[-1.12,3.54],[-1.94,3.55],[-2.06,4.49]], enamel)
+    print([[1.17,6.4],[0.65,6.48],[0.29,6.07],[0.4,5.43],[0.83,5.1],[1.24,5.4]], null)
+    print([[-1.44,6.29],[-1.49,5.36],[-1.31,5.23],[0.22,5.26]], null)
+    print([[1.32,6.67],[1.49,7.01],[1.98,7.02],[2.09,6.77],[2.36,6.71],[2.15,6.59],[1.59,6.56]], ink)
+    print([[1.76,6.07],[1.78,5.99]], null, 0.068)
+    print([[1.6,5.48],[1.77,5.56]], null)
+  }
+  memoRail()
   // Project in centimetres so the bevel doesn't stretch the weave across the pad.
   const fabric = texture(T, 512, 512, (x, y, i, j) => {
     const warp = cos(2 * PI * 64 * (x + y))
@@ -219,7 +429,8 @@ export function setup({ THREE: T }) {
   fabric.wrapS = fabric.wrapT = T.RepeatWrapping
   fabric.generateMipmaps = true
   fabric.minFilter = T.LinearMipmapLinearFilter
-  const deskMat = group(root, 'Graphite desk mat', 9, 0, 14)
+  const centerX = 3
+  const deskMat = group(root, 'Graphite desk mat', 0, 0, 14)
   function padLayer(material, inset, bottom, top, bevel) {
     const r = 1.46 - inset - bevel
     const shape = new T.Shape()
@@ -241,11 +452,15 @@ export function setup({ THREE: T }) {
   }
   padLayer(mat(0x222329, 0.77), 0, 0, 0.29, 0.065)
   padLayer(mat(0xffffff, 0.79, 0, { map: fabric }), 0.035, 0.285, 0.42, 0.055)
-  const display = mat(0x050609, 0.24, 0.18, {
-    emissive: 0xffffff,
-    emissiveMap: landscape(T, false),
-    emissiveIntensity: 1.7,
-  })
+  function screen(map, intensity) {
+    map.colorSpace = T.SRGBColorSpace
+    map.flipY = true
+    map.generateMipmaps = true
+    map.minFilter = T.LinearMipmapLinearFilter
+    map.magFilter = T.LinearFilter
+    map.needsUpdate = true
+    return mat(0x030406, 0.13, 0, { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: intensity })
+  }
   // Each capital is 66 units high. The traced labels have
   // separate islands and counters, so no system font is needed at render time.
   const stamps = new Map()
@@ -265,8 +480,9 @@ export function setup({ THREE: T }) {
     }
     return stamps.get(label)
   }
-  const monitor = group(root, 'Desktop monitor')
-  const books = group(monitor, 'Clothbound books', -22, 0, -19)
+  elephantGlass()
+  const monitor = group(root, 'Desktop monitor', centerX, 0, 0)
+  const books = group(monitor, 'Clothbound books', 0, 0, -19)
   const paper = mat(0xeadbbf, 0.86)
   let stackHeight = 0
   function hardcover(width, depth, height, color, angle, spineFront) {
@@ -291,9 +507,9 @@ export function setup({ THREE: T }) {
   hardcover(29.1, 22.7, 1.95, 0xb48e60, 0.014, false)
   const pedestalHeight = 34.4
   const screenHeight = stackHeight + pedestalHeight
-  const silver = mat(0x999c9e, 0.29, 0.74)
+  const silver = mat(0xb4b6b9, 0.31, 0.88)
   const graphite = mat(0x505156, 0.35, 0.56)
-  const stand = group(monitor, 'Pedestal', -22, stackHeight, -20)
+  const stand = group(monitor, 'Pedestal', 0, stackHeight, -20)
   // The front of the foot projects beyond the upright, underneath the panel.
   for (const x of [-10, 10]) for (const z of [-8, 10])
     box(stand, rubber, x, 0.09, z, 3.8, 0.18, 1.6, 0.08)
@@ -328,60 +544,224 @@ export function setup({ THREE: T }) {
   for (const x of [-5, 5]) for (const y of [-5, 5])
     rod(head, silver, [x, y, 3.47], [x, y, 3.7], 0.4, 0.4, 8)
   const bezel = mat(0x121316, 0.29)
-  box(monitor, silver, -22, screenHeight, -13.75, 57, 31, 3.5, 1.17)
-  box(monitor, bezel, -22, screenHeight, -12, 61.2, 35.55, 1.24, 0.32)
-  mesh(monitor, new T.PlaneGeometry(59.7, 33.58), display, -22, screenHeight + 0.28, -11.32)
-  box(monitor, mat(0xffffff, 0.4, 0, { emissive: 0xffffff }), 7.51, screenHeight - 17.43, -11.36, 0.32, 0.071, 0.044)
-  const laptop = group(root, 'Laptop', -49, 0, 15)
-  laptop.rotation.y = 0.17
-  const footHeight = 0.12
-  const chassisHeight = 1.13
-  for (const x of [-13, 13]) for (const z of [-9, 9])
-    rod(laptop, rubber, [x, 0, z], [x, footHeight, z], 0.71)
-  const base = group(laptop, 'Notebook chassis', 0, footHeight + chassisHeight / 2, 0)
-  const aluminum = mat(0x484851, 0.32, 0.78)
-  box(base, aluminum, 0, 0, 0, 31.26, chassisHeight, 22.12, 0.55)
-  box(base, bezel, 0, 0.56, -4.01, 27.42, 0.11, 11.66, 0.05)
-  const macRows = ['', '1234567890-=', 'QWERTYUIOP[]', "ASDFGHJKL;'", 'ZXCVBNM,./', '']
-  for (const [j, line] of macRows.entries()) {
-    const widths = [
-      Array(15).fill(1),
-      [...Array(13).fill(1), 2],
-      [1.5, ...Array(12).fill(1), 1.5],
-      [1.75, ...Array(11).fill(1), 2.25],
-      [2.25, ...Array(10).fill(1), 2.75],
-      [1, 1, 1, 1.25, 5.5, 1.25, 1, 1, 1, 1],
-    ][j]
-    let u = 0
-    for (const [i, w] of widths.entries()) {
-      const x = (u + w / 2 - 7.5) * 1.79,
-        z = -8.67 + j * 1.86
-      box(base, rubber, x, 0.68, z, w * 1.79 - 0.15, 0.18, 1.69, 0.086)
-      if (line[i - 1]) {
-        const glyph = mesh(base, stamp(line[i - 1]), ivory, x, 0.775, z)
-        glyph.rotation.x = -PI / 2
-        glyph.scale.setScalar(0.3 / 66)
-      }
-      u += w
+  box(monitor, silver, 0, screenHeight, -13.75, 57, 31, 3.5, 1.17)
+  box(monitor, bezel, 0, screenHeight, -12, 61.2, 35.55, 1.24, 0.32)
+  mesh(monitor, new T.PlaneGeometry(59.7, 33.58), screen(editor, 1.42), 0, screenHeight + 0.28, -11.32)
+  box(monitor, mat(0xffffff, 0.4, 0, { emissive: 0xffffff }), 29.51, screenHeight - 17.43, -11.36, 0.32, 0.071, 0.044)
+  const shiftedSymbols = Object.fromEntries([..."`1234567890-=[]\\;',./"].map((ch, i) => [ch, '~!@#$%^&*()_+{}|:"<>?'[i]]))
+  function power(laptop, plate) {
+    const mains = group(root, 'Desk power')
+    const porcelain = mat(0xe5e3df, 0.32)
+    // Two crossing sets of yarns alternate over and under at each intersection.
+    function weave(u, v) {
+      const a = PI * (u + v), b = PI * (u - v)
+      const depth = 0.42 * cos(a) * cos(b)
+      return Math.max(cos(2 * a) + depth, cos(2 * b) - depth)
     }
+    const normalMap = texture(T, 128, 128, (u, v) => {
+      const x = u * 4, y = -v * 4, step = 4 / 128
+      const dx = weave(x - step, y) - weave(x + step, y)
+      const dy = weave(x, y - step) - weave(x, y + step)
+      return vec(dx, dy, 1).normalize().toArray().map((n) => 127.5 * (1 + n))
+    })
+    normalMap.colorSpace = T.NoColorSpace
+    normalMap.wrapS = normalMap.wrapT = T.RepeatWrapping
+    normalMap.generateMipmaps = true
+    normalMap.minFilter = T.LinearMipmapLinearFilter
+    normalMap.anisotropy = 8
+    const braid = mat(0x26282e, 0.59, 0, { normalMap, normalScale: new T.Vector2(0.46, 0.46) })
+    const strip = group(mains, 'Power strip', 37, 0, -30.6)
+    box(strip, graphite, 0, 1.52, 0, 25.8, 3.04, 5.6, 0.49)
+    box(strip, black, 0, 3.02, 0, 25.1, 0.13, 4.96, 0.06)
+    for (const x of [-2.8, 3.1]) {
+      for (const s of [-1, 1]) {
+        box(strip, rubber, x + 0.63 * s, 3.09, -0.83, 0.26, 0.07, 0.82, 0.03)
+        box(strip, rubber, x + 0.72 * s, 3.09, 1.08, 0.28, 0.07, 0.86, 0.03).rotation.y = 0.47 * s
+      }
+      box(strip, rubber, x, 3.09, 0.17, 0.24, 0.07, 0.64, 0.03)
+    }
+    box(strip, black, -9.1, 4.36, 0, 3.55, 2.6, 3.42, 0.54)
+    rod(strip, rubber, [-9.1, 5.6, 0], [-9.1, 7.18, 0], 0.76, 0.47)
+    const plug = group(mains, 'Display power inlet', 17.5, screenHeight - 12, -15.5)
+    box(plug, black, 0, 0, -0.63, 3.3, 2.56, 1.49, 0.25)
+    box(plug, rubber, 0, 0, -2.54, 2.66, 1.81, 2.55, 0.32)
+    rod(plug, rubber, [0, 0, -3.75], [0, 0, -5.65], 0.74, 0.46)
+    const inlet = plug.position.y
+    cord(mains, rubber, [[17.5, inlet, -21], [17.5, inlet - 0.55, -23.55], [18, inlet - 4, -25.2],
+      [19.8, 7, -25], [22, 3.1, -25.7], [24.9, 4.8, -27.6], [26.7, 8.7, -29.9], [27.77, 8.45, -30.6],
+      [27.9, 7.05, -30.6]], 0.39)
+    const brick = group(strip, 'Notebook charger', 8.4, 3.08, 0)
+    box(brick, porcelain, 0, 3.83, 0, 4.92, 7.66, 4.12, 0.74)
+    box(brick, mat(0xbbbabc, 0.5), 0, 1.66, 0, 4.94, 0.045, 4.14, 0.022)
+    box(brick, alloy, 0, 5.84, 2.07, 1.23, 0.56, 0.14, 0.06)
+    box(brick, graphite, 0, 5.84, 2.95, 1.21, 0.61, 1.75, 0.23)
+    rod(brick, rubber, [0, 5.84, 3.7], [0, 5.84, 4.75], 0.32, 0.21)
+    const tip = group(laptop, 'Magnetic power connector', -15.64, 0.72, -8.1)
+    // Extrude the rounded cross section without softening the two end faces.
+    plate(tip, graphite, -0.76, 0, 0, 1.75, 0.59, 1.55, 0.294, 0).rotation.y = PI / 2
+    rod(tip, mat(0x193f29, 0.28, 0, { emissive: 0x58ff78, emissiveIntensity: 3 }), [-0.81, 0.29, 0], [-0.81, 0.305, 0], 0.079)
+    const lead = (x) => vec(x, 0, 0).add(tip.position).applyQuaternion(laptop.quaternion).add(laptop.position).toArray()
+    const cable = cord(mains, braid, [lead(-1.49), lead(-2.7), [41.3, 0.48, -3.87], [37, 0.19, -6.9], [36.2, 0.19, -12],
+      [39.2, 0.24, -15], [44.4, 3.7, -17.6], [45.4, 8.3, -22], [45.4, 8.92, -25.94]], 0.186, 144, 32)
+    // Keep the yarn pitch constant along the curve and close the seam at the circumference.
+    const { path, radius } = cable.geometry.parameters
+    const uv = cable.geometry.attributes.uv
+    const repeats = 4
+    const along = repeats * path.getLength() / (2 * PI * radius)
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * along, uv.getY(i) * repeats)
+    box(mains, graphite, 66, 9, -37.51, 8.6, 8.6, 0.98, 0.36)
+    box(mains, black, 66, 9, -35.61, 4.3, 4.4, 3.02, 0.64)
+    rod(mains, rubber, [66, 7.1, -35.55], [66, 5.46, -35.55], 0.74, 0.53)
+    rod(mains, rubber, [49.8, 1.5, -30.6], [51.96, 1.5, -30.6], 0.69, 0.51)
+    cord(mains, rubber, [[51.8, 1.5, -30.6], [55, 0.76, -30.77], [59, 0.48, -31.65],
+      [63.6, 0.68, -33.58], [65.8, 2.88, -35.36], [66, 5.63, -35.55]], 0.447)
   }
-  rod(base, black, [12.53, 0.77, -8.67], [12.53, 0.8, -8.67], 0.62)
-  for (const x of [-14.47, 14.47]) {
-    const grille = texture(T, 48, 336, (_, __, i, j) => (i % 4 === 1 && j % 4 === 1 ? [4, 4, 5] : [57, 57, 64]))
-    mesh(base, new T.PlaneGeometry(1.18, 10.98), mat(0xffffff, 0.5, 0, { map: grille }), x, 0.572, -4.05).rotation.x = -PI / 2
+  function notebook() {
+    const laptop = group(root, 'Laptop', 59.4, 0, 10)
+    laptop.rotation.y = -0.29
+    const aluminum = mat(0x51525a, 0.355, 0.77)
+    const obsidian = mat(0x101114, 0.3)
+    const keycap = mat(0x151519, 0.41)
+    keyPrint.flipY = true
+    keyPrint.colorSpace = T.SRGBColorSpace
+    keyPrint.generateMipmaps = true
+    keyPrint.minFilter = T.LinearMipmapLinearFilter
+    keyPrint.magFilter = T.LinearFilter
+    keyPrint.needsUpdate = true
+    const printed = mat(0x151519, 0.41, 0, { emissive: 0xe9ecff, emissiveMap: keyPrint, emissiveIntensity: 0.91 })
+    const shapes = new Map()
+    function outline(w, h, r, notch = false) {
+      const p = new T.Shape()
+      const a = w / 2, b = h / 2
+      p.moveTo(-a + r, -b)
+      if (notch) {
+        p.lineTo(-3.45, -b)
+        p.bezierCurveTo(-3.07, -b, -3.18, -b + 0.37, -2.78, -b + 0.37)
+        p.lineTo(2.78, -b + 0.37)
+        p.bezierCurveTo(3.18, -b + 0.37, 3.07, -b, 3.45, -b)
+      }
+      p.absarc(a - r, -b + r, r, -PI / 2, 0)
+      p.absarc(a - r, b - r, r, 0, PI / 2)
+      p.absarc(-a + r, b - r, r, PI / 2, PI)
+      p.absarc(-a + r, -b + r, r, PI, 1.5 * PI)
+      p.closePath()
+      return p
+    }
+    function plate(parent, m, x, y, z, w, h, d, r, bevel, notch = false) {
+      const key = [w,h,d,r,bevel,notch].join()
+      if (!shapes.has(key)) {
+        const profile = outline(w - 2 * bevel, h - 2 * bevel, r - bevel, notch)
+        if (notch) {
+          // Mill the keyboard and trackpad wells through the upper case.
+          for (const [width, depth, center, radius] of [[27.64, 11.49, 3.89, 0.42], [13.18, 8.26, -6.22, 0.56]]) {
+            const points = outline(width, depth, radius).getPoints(8)
+            profile.holes.push(new T.Path(points.map((p) => new T.Vector2(p.x, p.y + center))))
+          }
+        }
+        const g = new T.ExtrudeGeometry(profile, {
+          bevelEnabled: bevel > 0,
+          depth: d - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4,
+          curveSegments: bevel === 0 && !notch ? 48 : 6,
+        })
+        g.translate(0, 0, bevel - d / 2)
+        shapes.set(key, g)
+      }
+      const part = mesh(parent, shapes.get(key), m, x, y, z)
+      if (parent === laptop) part.rotation.x = -PI / 2
+      return part
+    }
+    for (const x of [-13, 13]) for (const z of [-9, 9])
+      rod(laptop, rubber, [x, 0, z], [x, 0.13, z], 0.73)
+    plate(laptop, aluminum, 0, 0.38, 0, 31.23, 22.09, 0.53, 1.28, 0.197)
+    plate(laptop, aluminum, 0, 0.87, 0, 31.26, 22.12, 0.56, 1.29, 0, true)
+    plate(laptop, obsidian, 0, 0.834, -3.89, 27.64, 11.49, 0.32, 0.37, 0.012)
+    const rows = [
+      [['Esc', 1.5], ...Array.from({length: 12}, (_, i) => 'F' + (i + 1)), ['Touch', 1.5]],
+      [...'\u00601234567890-=', ['Delete', 2]],
+      [['Tab', 1.5], ...'QWERTYUIOP[]', ['\\', 1.5]],
+      [['Caps Lock', 1.75], ..."ASDFGHJKL;'", ['Enter', 2.25]],
+      [['Shift', 2.25], ...'ZXCVBNM,./', ['Shift', 2.75]],
+      ['fn', 'Ctrl', 'Alt', ['cmd', 1.25], ['Space', 5.5], ['cmd', 1.25], 'Alt', '←', '↓', '→'],
+    ]
+    function notebookKey(x, z, width, depth) {
+      const key = plate(laptop, keycap, x, 1.072, z, width, depth, 0.2, 0.196, 0.048)
+      // Sample one continuous keyboard atlas only on the flat top of each key.
+      const face = new T.ShapeGeometry(outline(width - 0.104, depth - 0.104, 0.142), 6)
+      const { uv, position } = face.attributes
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, 0.5 + (x + position.getX(i)) / (15 * 1.816), 0.5 + (position.getY(i) - z - 3.9) / (6 * 1.864))
+      }
+      mesh(key, face, printed, 0, 0, 0.101)
+    }
+    for (const [row, keys] of rows.entries()) {
+      let u = 0
+      for (const item of keys) {
+        const [label, units] = Array.isArray(item) ? item : [item, 1]
+        const x = (u + units / 2 - 7.5) * 1.816
+        const z = -8.56 + row * 1.864
+        const w = units * 1.816 - 0.164
+        u += units
+        if ('←↓→'.includes(label)) {
+          for (const offset of label === '↓' ? [-0.46, 0.46] : [0.46]) {
+            notebookKey(x, z + offset, w, 0.77)
+          }
+          continue
+        }
+        notebookKey(x, z, w, 1.68)
+        if (label === 'Touch') {
+          rod(laptop, alloy, [x, 1.173, z], [x, 1.184, z], 0.674)
+          rod(laptop, obsidian, [x, 1.184, z], [x, 1.193, z], 0.638)
+        }
+      }
+    }
+    const holes = texture(T, 80, 700, (_, __, i, j) => {
+      const dx = (i + (floor(j / 5) % 2) * 2) % 5 - 2
+      return hypot(dx, j % 5 - 2) < 1.58 ? [2, 3, 4] : [81, 82, 90]
+    })
+    const grille = mat(0xffffff, 0.36, 0.77, { map: holes })
+    for (const x of [-14.7, 14.7])
+      mesh(laptop, new T.PlaneGeometry(1.26, 11.18), grille, x, 1.157, -3.91).rotation.x = -PI / 2
+    plate(laptop, black, 0, 0.85, 6.22, 13.18, 8.26, 0.32, 0.53, 0.009)
+    plate(laptop, mat(0x52535c, 0.43, 0.54), 0, 1.072, 6.22, 12.98, 8.06, 0.132, 0.49, 0.025)
+    for (const [side, z, length, height] of [[-1,-8.1,1.62,0.39],[-1,-5.75,0.93,0.34],[-1,-4.15,0.93,0.34],
+      [1,-7.8,1.48,0.47],[1,-5.33,0.93,0.34],[1,-2.54,2.66,0.21]]) {
+      plate(laptop, obsidian, side * 15.632, 0.72, z, length, height, 0.04, height * 0.48, 0.015)
+        .rotation.set(0, side * PI / 2, 0)
+      if (length === 0.93) box(laptop, alloy, side * 15.66, 0.72, z, 0.025, 0.075, 0.6)
+    }
+    rod(laptop, black, [-15.64, 0.72, -1.98], [-15.62, 0.72, -1.98], 0.188)
+    rod(laptop, obsidian, [-13.66, 1.15, -10.55], [13.66, 1.15, -10.55], 0.31)
+    plate(laptop, obsidian, 0, 1.156, -10.28, 25.1, 0.85, 0.042, 0.12, 0.014)
+    const lid = group(laptop, 'Display hinge', 0, 0.85, -10.89)
+    lid.rotation.x = -0.295
+    // The shell wraps below the hinge. Only the upper corners of the LCD curve.
+    plate(lid, aluminum, 0, 10.82, -0.044, 31.26, 21.88, 0.344, 1.24, 0.068)
+    plate(lid, obsidian, 0, 10.82, 0.14, 31.1, 21.72, 0.064, 1.16, 0.003)
+    const width = 30.26, height = 19.65, radius = 0.735
+    const bottom = 1.45
+    const active = new T.Shape()
+    active.moveTo(-width / 2, 0)
+    active.lineTo(width / 2, 0)
+    active.absarc(width / 2 - radius, height - radius, radius, 0, PI / 2)
+    active.absarc(-width / 2 + radius, height - radius, radius, PI / 2, PI)
+    active.closePath()
+    const panel = new T.ShapeGeometry(active, 18)
+    const { position, uv } = panel.attributes
+    for (let i = 0; i < position.count; i++)
+      uv.setXY(i, position.getX(i) / width + 0.5, position.getY(i) / height)
+    mesh(lid, panel, screen(homepage, 1.35), 0, bottom, 0.174)
+    const top = bottom + height
+    plate(lid, obsidian, 0, top - 0.19, 0.19, 3.67, 0.91, 0.018, 0.22, 0.005)
+    plate(lid, black, 0, 0.675, 0.174, 30.64, 0.86, 0.004, 0.425, 0.001)
+    box(lid, graphite, 0, 1.118, 0.175, 30.97, 0.018, 0.006)
+    rod(lid, alloy, [0, top - 0.32, 0.2], [0, top - 0.32, 0.206], 0.127)
+    rod(lid, mat(0x0a1223, 0.12), [0, top - 0.32, 0.206], [0, top - 0.32, 0.21], 0.102)
+    power(laptop, plate)
   }
-  box(base, black, 0, 0.57, 6.16, 13.18, 0.04, 8.32, 0.018)
-  box(base, mat(0x494953, 0.45, 0.55), 0, 0.59, 6.16, 13.06, 0.03, 8.19)
-  const lid = group(base, 'Hinge', 0, 0.44, -10.55)
-  lid.rotation.x = -0.33
-  box(lid, aluminum, 0, 10.18, 0, 31.26, 20.36, 0.41, 0.2)
-  box(lid, bezel, 0, 10.18, 0.206, 31.17, 20.27, 0.05, 0.02)
-  mesh(lid, new T.PlaneGeometry(30.24, 19.64), display, 0, 10.24, 0.24)
-  box(lid, bezel, 0, 19.81, 0.25, 3.41, 0.61, 0.07, 0.033)
-  rod(lid, alloy, [0, 19.81, 0.28], [0, 19.81, 0.29], 0.119)
-  rod(lid, black, [0, 19.81, 0.29], [0, 19.81, 0.3], 0.093)
+  notebook()
 
-  const board = group(root, 'Perforated panel', 40, 38, -31)
+  const board = group(root, 'Perforated panel', -56.5, 38, -35)
+  board.scale.setScalar(0.84)
   const panel = new T.Shape()
   panel.moveTo(-23, -23)
   panel.lineTo(23, -23).quadraticCurveTo(25, -23, 25, -21)
@@ -398,8 +778,8 @@ export function setup({ THREE: T }) {
       panel.holes.push(slot)
     }
   mesh(board, new T.ExtrudeGeometry(panel, { depth: 0.55, bevelEnabled: false, curveSegments: 4 }), ivory)
-  for (const x of [-24, 24]) for (const y of [-22, 22]) rod(board, alloy, [x, y, -3], [x, y, 0.74], 0.34)
-  mesh(board, new T.PlaneGeometry(26, 28.5), mat(0xffffff, 0.86, 0, { map: landscape(T, true) }), -8, 3.6, 0.88)
+  for (const x of [-24, 24]) for (const y of [-22, 22]) rod(board, alloy, [x, y, -3 / board.scale.z], [x, y, 0.74], 0.34)
+  mesh(board, new T.PlaneGeometry(26, 28.5), mat(0xffffff, 0.86, 0, { map: mountainPrint(T) }), -8, 3.6, 0.88)
   for (const x of [-17, 1]) {
     box(board, brass, x, 17.68, 1.2, 2.6, 0.83, 0.69, 0.15)
     box(board, brass, x, 18.8, 1.15, 1.22, 2.2, 0.73, 0.2)
@@ -421,7 +801,7 @@ export function setup({ THREE: T }) {
     const hanger = group(board, 'Headphone hook', 13.55, 19, 7)
     const phones = group(hanger, 'Over-ear headphones', 0, 1.26, 0)
     const satin = mat(0x28292e, 0.46),
-      leather = mat(0x212227, 0.59),
+      leather = mat(0x212227, 0.68, 0, { roughnessMap: finish }),
       charcoal = mat(0x101115, 0.82)
     const copper = mat(0xd1a378, 0.32, 0.53)
     rod(hanger, brass, [0, 0, -6.5], [0, 0, 2], 0.52)
@@ -528,7 +908,7 @@ export function setup({ THREE: T }) {
   }
   hangHeadphones()
 
-  const kb = group(root, 'Tenkeyless keyboard', 0, 0.42, 15)
+  const kb = group(root, 'Tenkeyless keyboard', centerX, 0.42, 15)
   const ink = mat(0x324626),
     cream = mat(0xfff4d3, 0.57)
   const pitch = 1.9
@@ -550,7 +930,6 @@ export function setup({ THREE: T }) {
   ])
     box(deck, ink, x, 0.143, z, w, 0.04, d)
   // A cylindrical dish and row-specific tilt on each moulded key.
-  const shiftedSymbols = Object.fromEntries([..."`1234567890-=[]\\;',./"].map((ch, i) => [ch, '~!@#$%^&*()_+{}|:"<>?'[i]]))
   const profiles = new Map()
   function key(row, u, width, name, accent) {
     const w = width * pitch - 0.105
@@ -666,7 +1045,7 @@ export function setup({ THREE: T }) {
     const mouse = new T.Group()
     mouse.name = 'Ergonomic mouse'
     const graphite = mat(0x414347, 0.52),
-      grip = mat(0x35383c, 0.61)
+      grip = mat(0x35383c, 0.78, 0, { roughnessMap: finish })
     const lip = mat(0x505359, 0.37, 0.31),
       gap = mat(0x08090b, 0.68),
       steel = mat(0xd8dbdf, 0.24, 0.74)
@@ -897,17 +1276,20 @@ export function setup({ THREE: T }) {
     const bounds = new T.Box3().setFromObject(mouse, true)
     mouse.scale.set(8.43, 5.1, 12.49).divide(bounds.getSize(vec()))
     mouse.rotation.y = -0.115
-    put(root, mouse, 26, 0.42 - bounds.min.y * mouse.scale.y, 15)
+    put(root, mouse, centerX + 26, 0.42 - bounds.min.y * mouse.scale.y, 15)
   }
 
   function light(color, intensity, w, h, pos, aim) {
     const lamp = put(scene, new T.RectAreaLight(color, intensity, w, h), ...pos)
     lamp.lookAt(...aim)
   }
-  box(root, mat(0x0, 0.4, 0, { emissive: 0xffb45b, emissiveIntensity: 18 }), 0, 76, -26, 127, 0.6, 1, 0.24)
-  light(0xff9d48, 28, 1.27, 0.05, [0, 0.75, -0.25], [0, 0.35, -0.31])
-  light(0xffe5cd, 3.9, 1.1, 0.72, [0.53, 0.73, 0.85], [0, 0.24, 0])
-  light(0x618aff, 7, 0.73, 0.64, [-0.83, 0.49, 0.55], [-0.18, 0.14, 0])
+  box(root, mat(0x0, 0.4, 0, { emissive: 0xffb45b, emissiveIntensity: 18 }), 0, 76, -26, 145, 0.6, 1, 0.24)
+  light(0xffb764, 37, 1.45, 0.05, [0, 0.75, -0.25], [0, 0.18, -0.26])
+  light(0xffeddd, 8.2, 0.79, 1.04, [1.34, 0.86, 0.43], [0, 0.24, 0])
+  light(0xbacfff, 3.3, 0.82, 0.52, [-0.31, 1.18, 0.87], [-0.34, 0.36, 0])
+  light(0xbacbff, 1.4, 1.4, 0.56, [-0.5, -0.35, 1.27], [0, -0.47, 0])
+  const spot = put(scene, new T.SpotLight(0xffedcf, 4, 0, 0.21, 0.82, 2), 0.05, 0.327, -0.02)
+  spot.target = group(scene, 'Reading light target', -0.475, 0.05, 0.145)
   frame({ camera })
   return { scene, camera }
 }
