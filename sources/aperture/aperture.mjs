@@ -3,7 +3,7 @@ export const output = {
   size: [1280, 720],
   spp: 256,
   denoise: 'oidn',
-  render: { bounces: 9 },
+  render: { bounces: 15 },
   display: { toneMapping: 'agx', toneMappingExposure: 1 },
 }
 export const ui = { layout: 'card', theme: 'dark', accent: '#ff762e' }
@@ -11,7 +11,7 @@ const views = {
   Studio: [[-156, 184, 446], [-5, 32, 14], 12.45],
   Iris: [[-19, 62, 235], [6, 34, 44], 13],
   Crown: [[-118, 180, 103], [-39, 70, 0], 15],
-  Assembly: [[-230, 126, 155], [5, 35, 61], 23],
+  Assembly: [[-379, 218, 322], [5, 34, 126], 24.8],
   Weave: [[-163, 67, 115], [-70, 30, 14], 29],
 }
 const choice = (label, options) => ({ type: 'choice', label, options, default: options[0] })
@@ -33,20 +33,30 @@ export const controls = {
   },
 }
 const lightDistance = 8000
-const angularSize = 0.0095
+// Project the cutters towards the light, outside the orbit camera's working space.
+// Keep the penumbra about 5 mm wide on the table.
+const maskFraction = 0.75
+const angularSize = (5 * (1 - maskFraction)) / (lightDistance * maskFraction)
+const irisTravel = 96
+const stack = [
+  ['Helicoid', 16],
+  ['Rear crown', 50],
+  ['Rear flint', 70],
+  ['Diaphragm', irisTravel],
+  ['Inner meniscus', 125],
+  ['Front crown', 144],
+  ['Optics', 168],
+  ['Front element', 194],
+  ['Filter', 219],
+]
 const tau = 2 * Math.PI
 export function frame({ scene, camera, state: s }) {
   const get = (name) => scene.getObjectByName(name)
-  const [eye, target, fov] = Object.values(views)[s.view]
-  camera.position.set(...eye)
-  camera.lookAt(...target)
-  camera.fov = fov
-  camera.updateProjectionMatrix()
-  const spread = s.explode / 100,
-    travel = s.focus * 0.082
+  const spread = s.explode / 100
+  setCamera(camera, Object.values(views)[s.view], spread)
+  const travel = s.focus * 0.082
   get('Helicoid').rotation.z = s.focus * 0.025
-  for (const [i, name] of ['Helicoid', 'Diaphragm', 'Optics', 'Filter'].entries())
-    get(name).position.z = spread * [15, 36, 58, 78][i] + (i ? travel : 0)
+  for (const [name, offset] of stack) get(name).position.z = offset * spread + (name === 'Helicoid' ? 0 : travel)
   for (let i = 0; i < 10; i++) get('Blade ' + i).rotation.z = Math.asin(1.1 / s.stop)
   get('Hide').material.color.setHex([0x20351d, 0x99441f, 0x23252a][s.palette])
   get('Cap').material.color.setHex([0xe7d3c0, 0x555252, 0x8f999e][s.palette])
@@ -56,15 +66,49 @@ export function frame({ scene, camera, state: s }) {
   const sun = get('Window')
   sun.color.setHex([0xffe1c5, 0xdaedff, 0xff9752][s.light])
   sun.position.set([5.4, -3, 5][s.light], [4, 6, 2][s.light], 0.75)
-  sun.intensity = [12, 3, 6][s.light]
+  sun.intensity = [8, 3, 6][s.light]
   get('Canopy')
     .position.copy(sun.position)
     .multiplyScalar(360 / sun.position.y)
   sun.position.normalize().multiplyScalar(lightDistance)
   sun.lookAt(0, 0, 0)
+  get('Window mask').position.copy(sun.position).multiplyScalar(maskFraction)
   sun.intensity /= angularSize ** 2
-  scene.environmentIntensity = [0.85, 1.1, 0.35][s.light]
+  scene.environmentIntensity = [0.69, 1.1, 0.35][s.light]
 }
+
+function setCamera(camera, view, spread) {
+  const [position, aim, angle] = view
+  // Pull back from the hero shot as the barrel opens. Orbit controls remain independent.
+  const mix = view === views.Studio ? spread * spread * (3 - 2 * spread) : 0
+  const [side, center, wide] = views.Assembly
+  const eye = position.map((v, i) => v + (side[i] - v) * mix)
+  const target = aim.map((v, i) => v + (center[i] - v) * mix)
+  let fov = angle + (wide - angle) * mix
+  if (view === views.Iris) {
+    // Follow the iris and look past the separated front elements.
+    const shift = spread * irisTravel
+    eye[0] -= spread * 117
+    eye[2] += spread * 17
+    target[2] += shift - 7 * spread
+    target[0] += spread * 2
+  }
+  if (view === views.Assembly) {
+    const pull = 1 - spread
+    target[2] -= 116 * pull
+    eye[2] -= 116 * pull
+    fov -= 9 * pull
+  }
+  camera.position.set(...eye)
+  camera.lookAt(...target)
+  camera.userData.mutracerOrbitTarget = target
+  // Keep the growing stack in frame when the side panels narrow the viewport.
+  const widthScale = Math.max(1, 16 / 9 / camera.aspect)
+  const fit = view === views.Assembly ? 1 : view === views.Studio ? Math.min(1, 2 * spread) : 0
+  camera.fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * (1 + (widthScale - 1) * fit)) * 360) / Math.PI
+  camera.updateProjectionMatrix()
+}
+
 export function setup({ THREE: T, rng }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(12, 16 / 9, 0.1, 5000)
@@ -343,6 +387,10 @@ export function setup({ THREE: T, rng }) {
   tube(lens, black, 29.8, 20, 27, 21)
   tube(lens, silver, 26.7, 26.95, 27.65, 21)
   tube(lens, ink, 26.3, 27.5, 34, 26.07, 0.08)
+  // Rear cell stop and stepped bore keep the rear pair seated inside the mount.
+  tube(lens, ink, 20.9, 20.45, 22.1, 15.3)
+  tube(lens, black, 20.9, 22.11, 26.94, 16.48)
+  hoop(lens, silver, 18.7, 0.13, 0, 0, 26.94)
   const wheel = group(lens, 0, 0, 0, 'Helicoid')
   tube(wheel, black, 30.3, 27.7, 36.7, 26.5, 0.5)
   const rib = new T.BoxGeometry(0.48, 0.58, 7.3)
@@ -355,6 +403,7 @@ export function setup({ THREE: T, rng }) {
   const iris = group(lens, 0, 0, 0, 'Diaphragm')
   tube(iris, rim, 26, 27.8, 37, 18.5)
   // Retaining plates hide the outer ends of the leaves through their full sweep.
+  tube(iris, ink, 18.54, 28.12, 29.98, 15.52)
   tube(iris, ink, 18.6, 30, 31.3, 14.7)
   tube(iris, black, 28.9, 37, 39.4, 14.7)
   hoop(iris, rim, 15.05, 0.1, 0, 0, 39.37)
@@ -380,34 +429,55 @@ export function setup({ THREE: T, rng }) {
     mesh(blade, new T.ShapeGeometry(shape), mat(0x39393b + i * 0x050505, 0.58, 0.43, { side: T.DoubleSide }))
   }
   const optics = group(lens, 0, 0, 0, 'Optics')
-  tube(optics, black, 27.9, 39.45, 45, 19)
-  for (let i = 0; i < 5; i++) hoop(optics, i === 2 ? rim : black, 19.5 + i * 0.67, 0.37, 0, 0, 45)
-  const glass = mat(0xffffff, 0, 0.005, {
-    transmission: 1,
-    ior: 1.43,
-    thickness: 3,
-    iridescence: 0.06,
-    iridescenceIOR: 1.78,
-    iridescenceThicknessRange: [320, 320],
-  })
-  const curve = []
-  for (let i = 0; i <= 48; i++) curve.push([(19.1 * i) / 48, 44.85 - 5.25 * (i / 48) ** 2])
-  for (let i = 48; i >= 0; i--) curve.push([(19.1 * i) / 48, 47 - 6 * (i / 48) ** 2])
-  turn(optics, glass, curve)
+  tube(optics, black, 27.9, 39.45, 45, 19.38)
+  for (let i = 0; i < 5; i++) hoop(optics, i === 2 ? rim : black, 19.76 + i * 0.62, 0.33, 0, 0, 45)
+  // Five air-spaced elements. Each surface runs from its on-axis vertex
+  // to its edge. The rear pair sits inside the moving focus sleeve.
+  function element(name, radius, back, front, ior, film, tint, specularIntensity = 0.065) {
+    const holder = group(lens, 0, 0, 0, name)
+    const profile = []
+    function surface([center, edge], reverse) {
+      for (let i = 0; i <= 48; i++) {
+        const t = reverse ? 1 - i / 48 : i / 48
+        profile.push([radius * t, center + (edge - center) * t * t])
+      }
+    }
+    surface(back, false)
+    surface(front, true)
+    const glass = mat(0xffffff, 0, 0.005, {
+      transmission: 1,
+      ior,
+      specularIntensity,
+      thickness: front[0] - back[0],
+      iridescence: 0.06,
+      iridescenceIOR: 1.78,
+      iridescenceThicknessRange: [film, film],
+    })
+    glass.attenuationColor.setHex(tint)
+    glass.attenuationDistance = 48
+    turn(holder, glass, profile)
+    tube(holder, black, radius + 0.28, back[1], front[1], radius + 0.01, 0.08)
+    hoop(holder, rim, radius + 0.29, 0.07, 0, 0, front[1] - 0.18)
+  }
+  element('Rear crown', 16, [20.35, 22.4], [24.9, 23.7], 1.51, 370, 0x69dacc)
+  element('Rear flint', 15.1, [25.4, 24.4], [29.7, 28.5], 1.62, 285, 0xa594d5)
+  element('Inner meniscus', 14.2, [37.72, 37.3], [39.25, 39.99], 1.55, 380, 0x69dacc)
+  element('Front crown', 13.9, [39.58, 40.26], [44.35, 41.49], 1.48, 300, 0xa594d5)
+  element('Front element', 18.98, [44.85, 40.25], [47, 41], 1.43, 320, 0xc1abda, 0.86)
   // Tinted bevels around the recessed field element.
   turn(optics, mat(0x942e67, 0.91, 0.15), [
     [15.65, 39.48],
     [16.75, 39.83],
     [17.25, 39.86],
     [17.72, 40.22],
-    [18.3, 40.32],
+    [18.3, 40.31],
     [18.98, 40.12],
   ])
   turn(optics, mat(0x3cb395, 0.94, 0.14), [
-    [14.9, 39.24],
+    [14.9, 39.48],
     [15.32, 39.88],
     [15.57, 39.92],
-    [15.85, 39.48],
+    [15.85, 39.51],
   ])
   const filter = group(lens, 0, 0, 0, 'Filter')
   tube(filter, black, 28.45, 45.1, 49, 22.75, 0.48)
@@ -461,18 +531,20 @@ export function setup({ THREE: T, rng }) {
   for (let i = 0; i < 1024; i++) {
     const z = 4000 * (0.5 - (i + 0.5) / 1024)
     const t = Math.min(1, Math.max(0, (z - 80) / 55))
-    const c = 255 - 135 * t * t * (3 - 2 * t)
+    const c = 255 - 166 * t * t * (3 - 2 * t)
     falloff.set([c, c, c, 255], 4 * i)
   }
   const sweep = new T.DataTexture(falloff, 1, 1024)
   sweep.magFilter = sweep.minFilter = T.LinearFilter
   sweep.needsUpdate = true
-  mesh(scene, new T.PlaneGeometry(4000, 4000), mat(0x7a6c64, 0, 0.79, { map: sweep })).rotation.x = -tau / 4
+  mesh(scene, new T.PlaneGeometry(4000, 4000), mat(0x71645f, 0, 0.79, { map: sweep })).rotation.x = -tau / 4
 
+  const mask = group(scene, 0, 0, 0, 'Window mask')
+  mask.scale.setScalar(1 - maskFraction)
   for (const offset of [-240, 144]) {
     mesh(
-      scene,
-      new T.BoxGeometry(2100, 1, offset === 144 ? 150 : 236),
+      mask,
+      new T.BoxGeometry(9500, 1, offset === 144 ? 150 : 236),
       ink,
       283.5,
       210,
@@ -488,7 +560,7 @@ export function setup({ THREE: T, rng }) {
   function foliage() {
     // Lay out the branches in projected tabletop coordinates, then lift them
     // along the key direction. The panel's angular width softens the silhouettes.
-    const canopy = group(scene, 0, 0, 0, 'Canopy')
+    const canopy = group(mask, 0, 0, 0, 'Canopy')
     const leafMaterial = mat(0x14200b, 0, 1, { side: T.DoubleSide })
     const points = []
     function branch(x, z, angle, length, depth) {
@@ -550,7 +622,11 @@ export function setup({ THREE: T, rng }) {
     branch(-69, 125, -1.1, 71, 4)
     branch(75, 129, -1.83, 46, 3)
     const reflection = group(scene, 132, 149, 285, 'Reflected foliage')
-    reflection.lookAt(6, 34, 45)
+    const center = v(6, 34, 45)
+    reflection.lookAt(center)
+    const distanceScale = lightDistance / reflection.position.distanceTo(center)
+    reflection.position.sub(center).multiplyScalar(distanceScale).add(center)
+    reflection.scale.setScalar(distanceScale)
     mesh(reflection, new T.BufferGeometry().setFromPoints(points), leafMaterial).rotation.x = -tau / 4
   }
 }
