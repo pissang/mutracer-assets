@@ -5,20 +5,20 @@ license covers the tooling only; each asset has its own license.
 
 | Folder | What it holds | Guide |
 | --- | --- | --- |
-| `sources/<id>/` | **Shot examples**: one `.mjs` module that builds a Three.js scene in code. The viewer opens them with timelines, camera views, controls and click scripts; `mutracer-node` renders them. | [Write a shot](docs/shots.md) |
+| `sources/<id>/` | **Scene examples**: one `.mjs` module that builds a Three.js scene in code. The viewer opens them with timelines, camera views, controls and click scripts; `mutracer-node` renders them. | [Write a scene](docs/scenes.md) |
 | `assets/<id>/` | **Model collection**: compressed GLBs, previews and attributions, plus OpenUSD stages. | [Model collection](docs/models.md) |
 | `scripts/`, `tests/` | Import, review, catalog and hosting tools | [Model collection](docs/models.md) |
 
-## Shot examples
+## Scene examples
 
-| Shot | Shows |
+| Scene | Shows |
 | --- | --- |
 | [Clocktower](sources/clocktower/) | Clockwork, MaterialX metals, fog, day-to-night lighting |
 | [Night Desk](sources/night-desk/) | Caustics, 23 camera views, lamp, monitor and laptop controls |
 | [Velocity](sources/velocity/) | A marble machine with a moving camera |
 
-To make a new one, copy [docs/shot-template.mjs](docs/shot-template.mjs) and
-follow [docs/shots.md](docs/shots.md). Preview locally with `npm run serve`.
+To make a new one, copy [docs/scene-template.mjs](docs/scene-template.mjs) and
+follow [docs/scenes.md](docs/scenes.md). Preview locally with `npm run serve`.
 
 The MuTracer viewer reads `sources/` from `main`, so a push to `main`
 publishes the change.

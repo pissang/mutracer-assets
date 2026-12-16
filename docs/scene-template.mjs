@@ -1,4 +1,4 @@
-// Shot template · Y up, metres. Copy to sources/<id>/<id>.mjs and rename.
+// Scene template · Y up, metres. Copy to sources/<id>/<id>.mjs and rename.
 // A small room with a lamp, three camera views and a click-to-drop ball.
 
 export const output = {

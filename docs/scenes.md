@@ -1,13 +1,14 @@
-# Write a shot example
+# Write a scene example
 
-A shot is one ES module that builds a Three.js scene in code. The same file:
+A scene example is one ES module that builds a Three.js scene in code.
+MuTracer's CLI and code call it a *shot module*. The same file:
 
 - opens in the [MuTracer viewer](https://mutracer.meimu-studio.com) as a
   built-in example, with a timeline, a camera menu, on-screen controls and
   click scripts;
 - renders stills and videos with [`mutracer-node`](https://github.com/pissang/mutracer/tree/dev/cli).
 
-Start from [shot-template.mjs](./shot-template.mjs). Its lamp, camera views,
+Start from [scene-template.mjs](./scene-template.mjs). Its lamp, camera views,
 spinning statue and click-to-drop balls show every part described below.
 [Night Desk](../sources/night-desk/night-desk.mjs) is a full example.
 The complete reference is MuTracer's
@@ -147,8 +148,8 @@ for the full list.
 
 ## Preview in the viewer
 
-The viewer loads only shots listed in its catalog. To preview a new or edited
-shot, serve this repository's `sources/` folder and point a local viewer at it.
+The viewer loads only scenes listed in its catalog. To preview a new or edited
+scene, serve this repository's `sources/` folder and point a local viewer at it.
 
 1. In this repository, run `npm run serve`. It serves `sources/` at
    `http://127.0.0.1:8013/`.
@@ -157,32 +158,32 @@ shot, serve this repository's `sources/` folder and point a local viewer at it.
 
    ```json
    {
-     "id": "my-shot",
-     "name": "My Shot",
+     "id": "my-scene",
+     "name": "My Scene",
      "tag": "Caustics",
-     "url": "my-shot/my-shot.mjs",
+     "url": "my-scene/my-scene.mjs",
      "format": "shot",
      "license": "CC0",
      "credit": "Your name",
-     "sourceUrl": "https://github.com/pissang/mutracer-assets/tree/main/sources/my-shot",
-     "thumbnail": "my-shot/thumbnail.webp"
+     "sourceUrl": "https://github.com/pissang/mutracer-assets/tree/main/sources/my-scene",
+     "thumbnail": "my-scene/thumbnail.webp"
    }
    ```
 
-   `url` and `thumbnail` are relative to `sources/`.
+   `url` and `thumbnail` are relative to `sources/`. Keep `"format": "shot"`.
 3. Run `VITE_SHOT_ASSETS_BASE=http://127.0.0.1:8013/ npm run viewer` and open
-   the shot from Examples.
+   the scene from Examples.
 
 Check every camera view, every control at both ends and during its
-transition, and a few clicks if the shot has a behavior. Errors appear in a
+transition, and a few clicks if the scene has a behavior. Errors appear in a
 toast and in the browser console.
 
 ## Render with the CLI
 
 ```sh
-mutracer-node validate sources/my-shot/my-shot.mjs
-mutracer-node still sources/my-shot/my-shot.mjs --t 2 --spp 64 -o still.png
-mutracer-node render sources/my-shot/my-shot.mjs -o shot.mp4
+mutracer-node validate sources/my-scene/my-scene.mjs
+mutracer-node still sources/my-scene/my-scene.mjs --t 2 --spp 64 -o still.png
+mutracer-node render sources/my-scene/my-scene.mjs -o scene.mp4
 ```
 
 `validate` replays frames and fails if a time does not give the same scene.
@@ -191,9 +192,9 @@ mutracer-node render sources/my-shot/my-shot.mjs -o shot.mp4
 
 - The viewer reads `main` directly. Pushing to `main` publishes the change to
   everyone, so commit a module and the files it loads together.
-- Keep a published shot compatible with the released viewer: do not rename
+- Keep a published scene compatible with the released viewer: do not rename
   controls or files that the catalog references.
-- A new shot also needs its catalog entry in MuTracer's `viewer/src/engine/model-presets.json`.
+- A new scene also needs its catalog entry in MuTracer's `viewer/src/engine/model-presets.json`.
 
 ## Checklist
 
