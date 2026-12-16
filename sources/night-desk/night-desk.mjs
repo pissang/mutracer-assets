@@ -24,6 +24,36 @@ export const views = [
   [[0.39, 0.237, 0.277], [0.555, 0.014, 0.076], 35],
   [[0.299, 0.134, 0.241], [0.485, 0.047, -0.016], 24],
 ]
+export const controls = {
+  view: { type: 'choice', label: 'View', camera: true, default: 'Timeline',
+    options: ['Timeline',
+      'Front',
+      'Right',
+      'Overhead',
+      'Keyboard and mouse',
+      'Mountain print',
+      'Keyboard',
+      'Mouse',
+      'Laptop',
+      'Mouse from above',
+      'Mouse from the side',
+      'Keycaps',
+      'Headphones',
+      'Panorama',
+      'Behind the monitor',
+      'Monitor base',
+      'Screens',
+      'Coffee mug',
+      'Lighthouse print',
+      'Elephant glass', 'Laptop power', 'Display power',
+      'Notebook keyboard',
+      'Display corner',
+    ] },
+  lamp: { type: 'toggle', label: 'Desk lamp', default: true, transition: { duration: 0.3 } },
+  monitor: { type: 'toggle', label: 'Monitor', default: true, transition: { duration: 0.4 } },
+  lid: { type: 'toggle', label: 'Laptop', default: true, transition: { duration: 1.2, ease: 'inOutSine' } },
+}
+const updates = new WeakMap()
 export const output = {
   duration: views.length,
   fps: 1,
@@ -33,7 +63,9 @@ export const output = {
   denoise: 'oidn',
   display: { toneMapping: 'agx', toneMappingExposure: 1 },
 }
-export function frame({ camera, t = 0 }) {
+export function frame({ scene, camera, t = 0, state }) {
+  if (state) updates.get(scene)(state)
+  if (state?.view) t = state.view - 1
   const [eye, target, fov, aspect = 1.5, fStop = 0, focusDistance] = views[Math.floor(t) % views.length]
   camera.position.set(...eye)
   camera.lookAt(...target)
@@ -120,6 +152,7 @@ export async function setup({ THREE: T, load }) {
     load.texture('./editor.webp'), load.texture('./desktop.webp'), load.texture('./key-legends.webp'), load.texture('./lighthouse.webp'),
     load.texture('./wall-normal.jpg'), load.texture('./wall-roughness.webp'),
   ])
+  let moveLid
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(30, 1.5, 0.04, 12)
   function put(parent, obj, x = 0, y = 0, z = 0) {
@@ -546,8 +579,8 @@ export async function setup({ THREE: T, load }) {
   const bezel = mat(0x121316, 0.29)
   box(monitor, silver, 0, screenHeight, -13.75, 57, 31, 3.5, 1.17)
   box(monitor, bezel, 0, screenHeight, -12, 61.2, 35.55, 1.24, 0.32)
-  mesh(monitor, new T.PlaneGeometry(59.7, 33.58), screen(editor, 1.42), 0, screenHeight + 0.28, -11.32)
-  box(monitor, mat(0xffffff, 0.4, 0, { emissive: 0xffffff }), 29.51, screenHeight - 17.43, -11.36, 0.32, 0.071, 0.044)
+  const desktop = mesh(monitor, new T.PlaneGeometry(59.7, 33.58), screen(editor, 1.42), 0, screenHeight + 0.28, -11.32)
+  const indicator = box(monitor, mat(0xffffff, 0.4, 0, { emissive: 0xffffff }), 29.51, screenHeight - 17.43, -11.36, 0.32, 0.071, 0.044)
   const shiftedSymbols = Object.fromEntries([..."`1234567890-=[]\\;',./"].map((ch, i) => [ch, '~!@#$%^&*()_+{}|:"<>?'[i]]))
   function power(laptop, plate) {
     const mains = group(root, 'Desk power')
@@ -749,8 +782,13 @@ export async function setup({ THREE: T, load }) {
     const { position, uv } = panel.attributes
     for (let i = 0; i < position.count; i++)
       uv.setXY(i, position.getX(i) / width + 0.5, position.getY(i) / height)
-    mesh(lid, panel, screen(homepage, 1.35), 0, bottom, 0.174)
+    const lcd = mesh(lid, panel, screen(homepage, 1.35), 0, bottom, 0.174)
     const top = bottom + height
+    moveLid = open => {
+      lid.rotation.x = (1 - open) * PI / 2 - open * 0.295
+      lid.position.y = 0.85 + (1 - open) * 0.7
+      lcd.material.emissiveIntensity = 1.35 * clamp((open - 0.25) / 0.5)
+    }
     plate(lid, obsidian, 0, top - 0.19, 0.19, 3.67, 0.91, 0.018, 0.22, 0.005)
     plate(lid, black, 0, 0.675, 0.174, 30.64, 0.86, 0.004, 0.425, 0.001)
     box(lid, graphite, 0, 1.118, 0.175, 30.97, 0.018, 0.006)
@@ -1290,6 +1328,12 @@ export async function setup({ THREE: T, load }) {
   light(0xbacbff, 1.4, 1.4, 0.56, [-0.5, -0.35, 1.27], [0, -0.47, 0])
   const spot = put(scene, new T.SpotLight(0xffedcf, 4, 0, 0.21, 0.82, 2), 0.05, 0.327, -0.02)
   spot.target = group(scene, 'Reading light target', -0.475, 0.05, 0.145)
+  updates.set(scene, ({ lamp, monitor, lid }) => {
+    spot.intensity = 4 * lamp
+    desktop.material.emissiveIntensity = 1.42 * monitor
+    indicator.material.emissiveIntensity = monitor
+    moveLid(lid)
+  })
   frame({ camera })
   return { scene, camera }
 }
