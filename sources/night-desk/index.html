@@ -13,11 +13,11 @@
     }
     canvas {
       margin: auto;
-      width: min(100vw, calc((100dvh - 136px) * var(--aspect, 1.5)));
+      width: min(100vw, calc((100dvh - 184px) * var(--aspect, 1.5)));
       height: auto;
       display: block;
     }
-    nav {
+    nav, .lights {
       box-sizing: border-box;
       max-width: 96vw;
       margin: auto;
@@ -42,6 +42,7 @@
   </style>
   <main>
     <canvas></canvas>
+    <div class="lights" role="group" aria-label="Lighting"></div>
     <nav aria-label="Camera views"></nav>
   </main>
   <script type="importmap">
@@ -60,15 +61,32 @@
 
     RectAreaLightUniformsLib.init()
     const loader = new THREE.TextureLoader()
-    const { scene, camera } = await setup({ THREE, load: { texture: (url) => loader.loadAsync(url) } })
+    const { scene, camera, setLighting } = await setup({ THREE, load: { texture: (url) => loader.loadAsync(url) } })
     const canvas = document.querySelector('canvas')
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     renderer.setSize(...output.size, false)
     renderer.toneMapping = THREE.AgXToneMapping
-    scene.add(new THREE.HemisphereLight(0xfff4ea, 0x8da6ee, 0.48))
+    const fill = new THREE.HemisphereLight(0xfff4ea, 0x8da6ee, 0.48)
+    scene.add(fill)
     const controls = new OrbitControls(camera, canvas)
     const draw = () => renderer.render(scene, camera)
     controls.addEventListener('change', draw)
+    const lighting = {}
+    const fillIntensity = fill.intensity
+    for (const key of ['roomLights', 'lamp']) {
+      const button = document.createElement('button')
+      lighting[key] = fields[key].default
+      button.textContent = fields[key].label
+      button.setAttribute('aria-pressed', String(lighting[key]))
+      button.onclick = () => {
+        lighting[key] = !lighting[key]
+        button.setAttribute('aria-pressed', String(lighting[key]))
+        setLighting(lighting)
+        fill.intensity = lighting.roomLights ? fillIntensity : 0
+        draw()
+      }
+      document.querySelector('.lights').append(button)
+    }
     const buttons = fields.view.options.map((label, view) => {
       const button = document.createElement('button')
       button.textContent = label

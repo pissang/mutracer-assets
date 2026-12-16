@@ -50,6 +50,7 @@ export const controls = {
       'Notebook keyboard',
       'Display corner',
     ] },
+  roomLights: { type: 'toggle', label: 'Room lights', icon: 'lightbulb', default: true, transition: { duration: 0.3 } },
   lamp: { type: 'toggle', label: 'Desk lamp', icon: 'lamp', default: true, transition: { duration: 0.3 } },
   monitor: { type: 'toggle', label: 'Monitor', icon: 'monitor', default: true, transition: { duration: 0.4 } },
   lid: { type: 'toggle', label: 'Laptop', icon: 'laptop', default: true, transition: { duration: 1.2, ease: 'inOutSine' } },
@@ -260,14 +261,19 @@ export async function setup({ THREE: T, load }) {
     const width = 160
     const corner = -width / 2
     const trim = mat(0x282627, 0.57)
-    const rear = box(room, wallFinish(0xffffff), 40, 76, wallZ - 2, 460, 308, 4)
-    const sideWall = box(room, wallFinish(0xdad8d5), corner - 2, 76, 154, 4, 308, 400)
-    for (const [wall, width] of [[rear, 4.6], [sideWall, 4]]) {
+    // Keep the far corners in frame for the keyboard and power inlet close-ups.
+    const right = 208, top = 114, plankCount = 14, plankPitch = 18
+    const span = right - corner, depth = plankCount * plankPitch
+    const height = top - floorY + 2
+    const midX = corner + span / 2, midY = top - height / 2, midZ = wallZ + depth / 2
+    const rear = box(room, wallFinish(0xffffff), midX, midY, wallZ - 2, span, height, 4)
+    const sideWall = box(room, wallFinish(0xdad8d5), corner - 2, midY, midZ - 2, 4, height, depth + 4)
+    for (const [wall, length] of [[rear, span], [sideWall, depth + 4]]) {
       const uv = wall.geometry.attributes.uv
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * width, uv.getY(i) * 3.08)
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * length / 100, uv.getY(i) * height / 100)
     }
-    box(room, trim, 40, floorY + 4, wallZ + 0.7, 460, 8, 1.4, 0.17)
-    box(room, trim, corner + 0.7, floorY + 4, 154, 1.4, 8, 400, 0.17)
+    box(room, trim, midX, floorY + 4, wallZ + 0.7, span, 8, 1.4, 0.17)
+    box(room, trim, corner + 0.7, floorY + 4, midZ, 1.4, 8, depth, 0.17)
     function woodBoard(parent, material, x, y, z, width, height, depth, edge, offset) {
       const board = box(parent, material, x, y, z, width, height, depth, edge)
       board.geometry = board.geometry.clone()
@@ -277,8 +283,8 @@ export async function setup({ THREE: T, load }) {
       }
       return board
     }
-    for (let i = 0; i < 24; i++) {
-      woodBoard(room, wood, 0, floorY - 1, wallZ + 9 + i * 18, 540, 2, 17.94, 0.07, 0.12 + 0.75 * hash(i, 22))
+    for (let i = 0; i < plankCount; i++) {
+      woodBoard(room, wood, midX, floorY - 1, wallZ + (i + 0.5) * plankPitch, span, 2, plankPitch - 0.06, 0.07, 0.12 + 0.75 * hash(i, 22))
     }
     const shelfY = 78
     woodBoard(room, oak, 0, shelfY, wallZ + 8, 154, 3, 16, 0.32, 0.43)
@@ -1326,22 +1332,35 @@ export async function setup({ THREE: T, load }) {
   function light(color, intensity, w, h, pos, aim) {
     const lamp = put(scene, new T.RectAreaLight(color, intensity, w, h), ...pos)
     lamp.lookAt(...aim)
+    return lamp
   }
-  box(root, mat(0x0, 0.4, 0, { emissive: 0xffb45b, emissiveIntensity: 18 }), 0, 76, -26, 145, 0.6, 1, 0.24)
-  light(0xffb764, 37, 1.45, 0.05, [0, 0.75, -0.25], [0, 0.18, -0.26])
-  light(0xffeddd, 8.2, 0.79, 1.04, [1.34, 0.86, 0.43], [0, 0.24, 0])
-  light(0xbacfff, 3.3, 0.82, 0.52, [-0.31, 1.18, 0.87], [-0.34, 0.36, 0])
-  light(0xbacbff, 1.4, 1.4, 0.56, [-0.5, -0.35, 1.27], [0, -0.47, 0])
+  const diffuser = box(root, mat(0x0, 0.4, 0, { emissive: 0xffb45b, emissiveIntensity: 18 }), 0, 76, -26, 145, 0.6, 1, 0.24)
+  const deskLight = light(0xffb764, 37, 1.45, 0.05, [0, 0.75, -0.25], [0, 0.18, -0.26])
+  const roomLights = [
+    light(0xffeddd, 8.2, 0.79, 1.04, [1.34, 0.86, 0.43], [0, 0.24, 0]),
+    light(0xbacfff, 3.3, 0.82, 0.52, [-0.31, 1.18, 0.87], [-0.34, 0.36, 0]),
+    light(0xbacbff, 1.4, 1.4, 0.56, [-0.5, -0.35, 1.27], [0, -0.47, 0]),
+  ].map(light => ({ light, intensity: light.intensity }))
   const spot = put(scene, new T.SpotLight(0xffedcf, 4, 0, 0.21, 0.82, 2), 0.05, 0.327, -0.02)
   spot.target = group(scene, 'Reading light target', -0.475, 0.05, 0.145)
-  updates.set(scene, ({ lamp, monitor, lid }) => {
-    spot.intensity = 4 * lamp
+  const stripEmission = diffuser.material.emissiveIntensity
+  const deskIntensity = deskLight.intensity
+  const spotIntensity = spot.intensity
+  function setLighting({ roomLights: level = 1, lamp = 1 }) {
+    for (const { light, intensity } of roomLights) light.intensity = intensity * level
+    diffuser.material.emissiveIntensity = stripEmission * lamp
+    deskLight.intensity = deskIntensity * lamp
+    spot.intensity = spotIntensity * lamp
+  }
+  updates.set(scene, (state) => {
+    const { monitor, lid } = state
+    setLighting(state)
     desktop.material.emissiveIntensity = 1.42 * monitor
     indicator.material.emissiveIntensity = monitor
     moveLid(lid)
   })
   frame({ camera })
-  return { scene, camera }
+  return { scene, camera, setLighting }
 }
 
 // Printed legends, traced from rendered labels. Coordinates are relative to the centre of each print.
