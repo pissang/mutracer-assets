@@ -56,7 +56,7 @@
     import * as THREE from 'three'
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
     import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
-    import { setup, frame, views, output } from './night-desk.mjs'
+    import { setup, frame, views, output, controls as fields } from './night-desk.mjs'
 
     RectAreaLightUniformsLib.init()
     const loader = new THREE.TextureLoader()
@@ -69,29 +69,7 @@
     const controls = new OrbitControls(camera, canvas)
     const draw = () => renderer.render(scene, camera)
     controls.addEventListener('change', draw)
-    const buttons = [
-      'Front',
-      'Right',
-      'Overhead',
-      'Keyboard and mouse',
-      'Mountain print',
-      'Keyboard',
-      'Mouse',
-      'Laptop',
-      'Mouse from above',
-      'Mouse from the side',
-      'Keycaps',
-      'Headphones',
-      'Panorama',
-      'Behind the monitor',
-      'Monitor base',
-      'Screens',
-      'Coffee mug',
-      'Lighthouse print',
-      'Elephant glass', 'Laptop power', 'Display power',
-      'Notebook keyboard',
-      'Display corner',
-    ].map((label, t) => {
+    const buttons = fields.view.options.slice(1).map((label, t) => {
       const button = document.createElement('button')
       button.textContent = label
       button.onclick = () => {
