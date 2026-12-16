@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Night Desk · Three.js</title>
+  <style>
+    body {
+      margin: 0;
+      background: #101014;
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+    }
+    canvas {
+      margin: auto;
+      width: min(100vw, calc((100dvh - 136px) * var(--aspect, 1.5)));
+      height: auto;
+      display: block;
+    }
+    nav {
+      box-sizing: border-box;
+      max-width: 96vw;
+      margin: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 0;
+    }
+    button {
+      border: 1px solid #494548;
+      border-radius: 20px;
+      color: #ddd;
+      background: #212125;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: #ffcf94;
+      color: #23180d;
+    }
+  </style>
+  <main>
+    <canvas></canvas>
+    <nav aria-label="Camera views"></nav>
+  </main>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three'
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+    import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
+    import { setup, frame, views, output } from './night-desk.mjs'
+
+    RectAreaLightUniformsLib.init()
+    const { scene, camera } = setup({ THREE })
+    const canvas = document.querySelector('canvas')
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
+    renderer.setSize(...output.size, false)
+    renderer.toneMapping = THREE.AgXToneMapping
+    scene.add(new THREE.HemisphereLight(0xfff4ea, 0x8da6ee, 0.48))
+    const controls = new OrbitControls(camera, canvas)
+    const draw = () => renderer.render(scene, camera)
+    controls.addEventListener('change', draw)
+    const buttons = [
+      'Front',
+      'Right',
+      'Overhead',
+      'Keyboard and mouse',
+      'Mountain print',
+      'Keyboard',
+      'Mouse',
+      'Laptop',
+      'Mouse from above',
+      'Mouse from the side',
+      'Keycaps',
+      'Headphones',
+      'Panorama',
+      'Behind the monitor',
+      'Monitor base',
+    ].map((label, t) => {
+      const button = document.createElement('button')
+      button.textContent = label
+      button.onclick = () => {
+        frame({ camera, t })
+        canvas.style.setProperty('--aspect', camera.aspect)
+        renderer.setSize(Math.round(output.size[1] * camera.aspect), output.size[1], false)
+        controls.target.set(...views[t][1])
+        controls.update()
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+        draw()
+      }
+      document.querySelector('nav').append(button)
+      return button
+    })
+    buttons.find((button) => button.textContent === 'Panorama').click()
+  </script>
+</html>
