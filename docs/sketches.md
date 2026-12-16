@@ -1,18 +1,17 @@
-# Write a scene example
+# Write a sketch
 
-A scene example is one ES module that builds a Three.js scene in code.
-MuTracer's CLI and code call it a *shot module*. The same file:
+A sketch is one ES module that builds a Three.js scene in code. The same file:
 
 - opens in the [MuTracer viewer](https://mutracer.meimu-studio.com) as a
   built-in example, with a timeline, a camera menu, on-screen controls and
   click scripts;
 - renders stills and videos with [`mutracer-node`](https://github.com/pissang/mutracer/tree/dev/cli).
 
-Start from [scene-template.mjs](./scene-template.mjs). Its lamp, camera views,
+Start from [sketch-template.mjs](./sketch-template.mjs). Its lamp, camera views,
 spinning statue and click-to-drop balls show every part described below.
 [Night Desk](../sources/night-desk/night-desk.mjs) is a full example.
 The complete reference is MuTracer's
-[shot module guide](https://github.com/pissang/mutracer/blob/dev/docs/shot-modules.md).
+[sketch guide](https://github.com/pissang/mutracer/blob/dev/docs/sketches.md).
 
 ## Folder
 
@@ -148,8 +147,8 @@ for the full list.
 
 ## Preview in the viewer
 
-The viewer loads only scenes listed in its catalog. To preview a new or edited
-scene, serve this repository's `sources/` folder and point a local viewer at it.
+The viewer loads only sketches listed in its catalog. To preview a new or edited
+sketch, serve this repository's `sources/` folder and point a local viewer at it.
 
 1. In this repository, run `npm run serve`. It serves `sources/` at
    `http://127.0.0.1:8013/`.
@@ -158,32 +157,32 @@ scene, serve this repository's `sources/` folder and point a local viewer at it.
 
    ```json
    {
-     "id": "my-scene",
-     "name": "My Scene",
+     "id": "my-sketch",
+     "name": "My Sketch",
      "tag": "Caustics",
-     "url": "my-scene/my-scene.mjs",
-     "format": "shot",
+     "url": "my-sketch/my-sketch.mjs",
+     "format": "sketch",
      "license": "CC0",
      "credit": "Your name",
-     "sourceUrl": "https://github.com/pissang/mutracer-assets/tree/main/sources/my-scene",
-     "thumbnail": "my-scene/thumbnail.webp"
+     "sourceUrl": "https://github.com/pissang/mutracer-assets/tree/main/sources/my-sketch",
+     "thumbnail": "my-sketch/thumbnail.webp"
    }
    ```
 
-   `url` and `thumbnail` are relative to `sources/`. Keep `"format": "shot"`.
-3. Run `VITE_SHOT_ASSETS_BASE=http://127.0.0.1:8013/ npm run viewer` and open
-   the scene from Examples.
+   `url` and `thumbnail` are relative to `sources/`.
+3. Run `VITE_SKETCH_ASSETS_BASE=http://127.0.0.1:8013/ npm run viewer` and open
+   the sketch from Examples.
 
 Check every camera view, every control at both ends and during its
-transition, and a few clicks if the scene has a behavior. Errors appear in a
+transition, and a few clicks if the sketch has a behavior. Errors appear in a
 toast and in the browser console.
 
 ## Render with the CLI
 
 ```sh
-mutracer-node validate sources/my-scene/my-scene.mjs
-mutracer-node still sources/my-scene/my-scene.mjs --t 2 --spp 64 -o still.png
-mutracer-node render sources/my-scene/my-scene.mjs -o scene.mp4
+mutracer-node validate sources/my-sketch/my-sketch.mjs
+mutracer-node still sources/my-sketch/my-sketch.mjs --t 2 --spp 64 -o still.png
+mutracer-node render sources/my-sketch/my-sketch.mjs -o sketch.mp4
 ```
 
 `validate` replays frames and fails if a time does not give the same scene.
@@ -192,9 +191,9 @@ mutracer-node render sources/my-scene/my-scene.mjs -o scene.mp4
 
 - The viewer reads `main` directly. Pushing to `main` publishes the change to
   everyone, so commit a module and the files it loads together.
-- Keep a published scene compatible with the released viewer: do not rename
+- Keep a published sketch compatible with the released viewer: do not rename
   controls or files that the catalog references.
-- A new scene also needs its catalog entry in MuTracer's `viewer/src/engine/model-presets.json`.
+- A new sketch also needs its catalog entry in MuTracer's `viewer/src/engine/model-presets.json`.
 
 ## Checklist
 
