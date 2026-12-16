@@ -21,7 +21,7 @@ npm run check && npm run catalog && npm test
 
 - **Review** shows each preview with its author, license, size and host.
   **Remove** drops a model from `catalog.json` and `models.json` and moves its
-  files to `work/removed/`. A card can switch a model between GitHub and R2.
+  files to `work/removed/`.
 - **Choosing models.** Prefer modeled detail and simple material colors.
   Baked lighting and dense detail textures hide what path tracing adds.
   Glass-looking Sketchfab materials do not always export as physical transmission.
@@ -45,13 +45,7 @@ Cached downloads live in `work/import/<id>/`. `work/`, `.env` and
 
 Previews, attributions and GLBs are served from GitHub raw under
 `assets/<id>/` as ordinary files (no LFS). `npm run check` enforces GitHub's
-100 MiB limit; larger models go to R2:
-
-```bash
-npm run upload:r2 -- --bucket YOUR_BUCKET --public-base https://YOUR_ASSET_DOMAIN
-```
-
-The bucket must allow GET and HEAD from the viewer's origin (see `r2-cors.json`).
+100 MiB limit.
 `presets.json` holds viewer URLs on `main`; `npm run catalog -- --ref v0.1.0`
 pins a tag or commit. Regenerate it after editing selection or hosting.
 
