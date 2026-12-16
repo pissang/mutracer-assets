@@ -546,26 +546,34 @@ export async function setup({ THREE: T, load }) {
   // The front of the foot projects beyond the upright, underneath the panel.
   for (const x of [-10, 10]) for (const z of [-8, 10])
     box(stand, rubber, x, 0.09, z, 3.8, 0.18, 1.6, 0.08)
-  box(stand, black, 0, 0.49, 1, 26.1, 0.62, 20.4, 0.26)
-  box(stand, silver, 0, 0.84, 1, 26.4, 0.18, 20.7, 0.08)
-  box(stand, graphite, 0, 1.14, 1, 26.4, 0.5, 20.7, 0.23)
-  box(stand, black, 0, 1.48, -4, 9.62, 0.24, 5.8, 0.11)
+  const anodized = mat(0x535456, 0.42, 0.62)
+  const upright = mat(0x383a3c, 0.46, 0.48)
+  box(stand, rubber, 0, 0.39, 1, 26.05, 0.42, 20.35, 0.14)
+  box(stand, black, 0, 0.66, 1, 26.28, 0.12, 20.58, 0.05)
 
-  // Broad, tapered riser with a through opening for cables.
+  // Recess the swivel into the foot, leaving a narrow annular gap.
+  const pivotZ = -1.35, pivotRadius = 6.7
+  const foot = new T.Shape()
+  foot.moveTo(-13.15, -11.3)
+  foot.lineTo(13.15, -11.3).lineTo(13.15, 9.3).lineTo(-13.15, 9.3).closePath()
+  foot.holes.push(new T.Path().absarc(0, -pivotZ, pivotRadius + 0.105, 0, 2 * PI, true))
+  mesh(stand, new T.ExtrudeGeometry(foot, {
+    depth: 0.39, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 3, curveSegments: 64,
+  }), anodized, 0, 0.77, 0).rotation.x = -PI / 2
+  rod(stand, anodized, [0, 0.72, pivotZ], [0, 1.18, pivotZ], pivotRadius, pivotRadius, 128)
+
+  // Square shoulders and a circular bore through the full column thickness.
+  const columnDepth = 1.55, edge = 0.05
   const profile = new T.Shape()
-  profile.moveTo(-4.42, 1.78)
-  profile.lineTo(4.42, 1.78).lineTo(3.57, 32.5).lineTo(-3.57, 32.5).closePath()
-  const opening = new T.Path()
-  opening.absarc(0, 8.85, 2.17, 0, PI)
-  opening.absarc(0, 7.2, 2.17, PI, 2 * PI)
-  opening.closePath()
-  profile.holes.push(opening)
+  profile.moveTo(-4.38, 1.23)
+  profile.lineTo(4.38, 1.23).lineTo(4.38, 32.65).lineTo(-4.38, 32.65).closePath()
+  profile.holes.push(new T.Path().absarc(0, 8.65, 2.44, 0, 2 * PI, true))
   mesh(stand, new T.ExtrudeGeometry(profile, {
-    depth: 4.12, bevelThickness: 0.24, bevelSize: 0.24, bevelSegments: 5, curveSegments: 20,
-  }), graphite, 0, 0, -6.06)
-  box(stand, black, 0, 32.76, -4, 7.12, 0.18, 4.13, 0.08)
+    depth: columnDepth - 2 * edge, bevelThickness: edge, bevelSize: edge, bevelSegments: 3, curveSegments: 56,
+  }), upright, 0, 0, -4 - columnDepth / 2 + edge)
+  box(stand, black, 0, 32.75, -4, 8.74, 0.14, columnDepth - 0.08, 0.05)
   const slideHeight = pedestalHeight - 32.8
-  box(stand, alloy, 0, 32.8 + slideHeight / 2, -4, 6.48, slideHeight + 0.36, 3.42, 0.17)
+  box(stand, alloy, 0, 32.8 + slideHeight / 2, -4, 6.48, slideHeight + 0.36, columnDepth - 0.32, 0.12)
   const head = group(stand, 'Tilt hinge', 0, pedestalHeight, 0)
   box(head, graphite, 0, 0, -2.05, 6.48, 4.1, 4.2, 0.5)
   rod(head, black, [-3.35, 0, 0], [3.35, 0, 0], 2.12)
