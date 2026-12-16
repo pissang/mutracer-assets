@@ -10,7 +10,8 @@
     "upload:r2": "node scripts/upload-r2.mjs",
     "check": "node scripts/check-assets.mjs",
     "test": "node --test tests/*.test.mjs",
-    "cameras": "node scripts/camera-candidates.mjs"
+    "cameras": "node scripts/camera-candidates.mjs",
+    "serve": "node scripts/serve-sources.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
