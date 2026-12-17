@@ -1,7 +1,20 @@
+import { rake, land, landSlope } from "./loft.js";
+import { tilt, lean as faceLean, across } from "./bezel.js";
 // Build rounded, tapered bezels perpendicular to the thumb wheel axle.
 export function thumb(part, loft, sub) {
-  const tilt = -0.334;
-  function pad(m, x, y, z, h, d, r, steps, ends = "both", lean = 0.168) {
+  function pad(
+    m,
+    x,
+    y,
+    z,
+    h,
+    d,
+    r,
+    steps,
+    ends = "both",
+    lean = faceLean,
+    sweep = 0
+  ) {
     const radii =
       ends === "both" ? [r, r] : ends === "front" ? [r, 0.35] : [0.35, r];
     const profile = steps.map(([offset, inset]) => {
@@ -25,23 +38,14 @@ export function thumb(part, loft, sub) {
     });
     part(
       m,
-      loft(profile) + sub(1),
-      x + (y - 44 - 0.347 * (z - 5.63)) * lean,
+      loft(profile) + sub(1) + (sweep ? " | rotate(" + sweep + ",0,0)" : ""),
+      x + across(y, z) * Math.tan(lean),
       y,
       z,
       tilt,
       -Math.PI / 2 - lean
     );
   }
-  const lip = [
-    [0, 1.68],
-    [0.16, 0.9],
-    [0.46, 0.45],
-    [1, 0.1],
-    [2, 0],
-    [3, 0.16],
-    [4.8, 2.65],
-  ];
   const recess = [
     [0, 0.24],
     [0.06, 0.06],
@@ -49,15 +53,14 @@ export function thumb(part, loft, sub) {
     [1, 0],
     [2, 0.1],
   ];
-  pad("rubber", -28.21, 44.02, 5.63, 13.65, 35.45, 6.8, lip);
-  pad("seal", -28.45, 44.05, 6.05, 10.7, 32.7, 5.27, recess);
+  pad("seal", -27.235, 43.86, 5.51, 10.55, 31.38, 5.27, recess);
   pad(
     "key",
-    -28.77,
-    46.6,
-    12.83,
+    -27.53,
+    46.41,
+    12.28,
     9.98,
-    17.65,
+    16.65,
     5,
     [
       [0, 0.37],
@@ -68,12 +71,12 @@ export function thumb(part, loft, sub) {
     ],
     "back"
   );
-  pad("led", -28.97, 47.37, 15, 1.1, 4.55, 0.5, [
+  pad("led", -27.65, 47.1, 14.23, 1.1, 4.55, 0.5, [
     [0, 0.1],
     [0.04, 0],
     [0.5, 0],
   ]);
-  pad("seal", -28.52, 41.94, -0.54, 10.68, 17.05, 0.24, recess);
+  pad("seal", -28.14, 41.94, -0.54, 10.68, 17.05, 0.24, recess);
   const rocker = [
     [0, 0.97],
     [0.04, 0.71],
@@ -83,16 +86,23 @@ export function thumb(part, loft, sub) {
     [1.25, 0.07],
     [2, 0.14],
   ];
-  for (const z of [-3.33, 8.58]) {
-    const y = 30.95 + (z - 3.6) * 0.345;
+  for (const z of [-4.78, 7.13]) {
+    const y = 32.1 + (z - 3.6) * 0.345;
+    // Follow the outward turn of the cove with both the rocker and its gasket.
+    const c = Math.cos(tilt),
+      s = Math.sin(tilt);
+    const lean = Math.atan(rake * c - landSlope * s);
+    const sweep =
+      (Math.atan((landSlope * c + rake * s) * Math.cos(lean)) * 180) / Math.PI;
+    const seat = -land(y, z) - across(y, z) * Math.tan(lean);
     const end = z < 0 ? "front" : "back";
     pad(
       "seal",
-      -23.82,
+      seat - 0.18,
       y,
       z,
-      3.97,
-      z < 0 ? 13.52 : 9.62,
+      4.24,
+      z < 0 ? 13.32 : 9.44,
       2.11,
       [
         [0, 0.23],
@@ -101,19 +111,21 @@ export function thumb(part, loft, sub) {
         [6.3, 0.15],
       ],
       end,
-      0
+      lean,
+      sweep
     );
     pad(
       "switch",
-      -24.47,
+      seat - 0.82,
       y,
       z,
-      3.54,
-      z < 0 ? 12.75 : 8.85,
+      3.52,
+      z < 0 ? 12.39 : 8.55,
       1.79,
       rocker,
       end,
-      0
+      lean,
+      sweep
     );
   }
 }

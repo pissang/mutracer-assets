@@ -1,79 +1,237 @@
-// The heel is a graph in an oblique frame. Columns run from thumb to
-// little finger. Rows run from the wheel towards the lower housing.
-const poles = [
-  [5, 7, 11, 14, 19, 35, 48, 55, 57, 56, 52, 47, 39],
-  [5, 7, 11, 14, 19, 33, 45, 52, 54, 53, 49, 44, 36],
-  [5, 7, 11, 14, 19, 31, 42, 47.5, 50, 49, 46, 40, 33],
-  [5, 7, 10, 13, 19.6, 30.1, 36, 41.8, 45.5, 44.8, 42, 36, 30],
-  [5, 7, 10, 13.2, 20, 27.6, 33.4, 37.9, 41.2, 40.5, 36, 31, 25],
-  [5, 7, 10, 13.6, 19.55, 25.25, 30.05, 33.95, 35.55, 34.3, 29.8, 24, 18],
-  [5, 7, 10, 13.9, 18.65, 23.25, 26.8, 28.95, 29.12, 28.87, 23, 16, 10],
-  [5, 7, 9.8, 13.7, 17, 20.9, 23.55, 24.25, 24.05, 23.05, 17, 11, 5],
-  [5, 6.8, 9.4, 12.7, 15, 18, 20, 21, 20, 16, 11, 6, 1],
-  [4, 6, 8, 11, 13, 15, 16, 16, 15, 12, 9, 4, 0],
-];
-function basis(i, t) {
-  if (i === 0) return (1 - t) ** 3 / 6;
-  if (i === 1) return (4 - 6 * t * t + 3 * t ** 3) / 6;
-  if (i === 2) return (1 + 3 * t + 3 * t * t - 3 * t ** 3) / 6;
-  return t ** 3 / 6;
+import { halve } from "./loft.js";
+// Catmull-Clark subpatch. One ring of untouched quads on both sides
+// of the join carries the same subdivision stencil as the shell loft.
+const mean = (a, b) => a.map((v, j) => (v + b[j]) / 2);
+const sum = () => [0, 0, 0];
+function add(a, b, w = 1) {
+  for (let i = 0; i < 3; i++) a[i] += w * b[i];
+  return a;
 }
-function height(u, v) {
-  const s = u / 8 + 6,
-    t = v / 10 + 3,
-    a = Math.floor(s),
-    b = Math.floor(t);
-  let y = 0;
-  for (let j = 0; j < 4; j++) {
-    const row = poles[b - 1 + j];
-    let q = 0;
-    for (let i = 0; i < 4; i++) q += row[a - 1 + i] * basis(i, s - a);
-    y += q * basis(j, t - b);
+function subdivide({ points, faces, keep, lines }) {
+  // Accumulate the incident face centres and the opposite ends of
+  // outgoing edges. Faces are wound consistently around every pole.
+  const n = points.length,
+    valence = new Uint8Array(n);
+  const out = points.map(sum),
+    map = new Map(),
+    quads = [],
+    active = [];
+  function edge(a, b) {
+    const key = a < b ? a * n + b : b * n + a;
+    if (!map.has(key)) {
+      map.set(key, out.length);
+      out.push(mean(points[a], points[b]).map((v) => v / 2));
+    }
+    return map.get(key);
   }
-  return y;
-}
-function ramp(t) {
-  t = Math.max(0, Math.min(1, t));
-  return t * t * t * (10 - 15 * t + 6 * t * t);
-}
-// Move along (-0.55,1,0.75), keeping both patch coordinates fixed.
-// Fade the correction out before the outer contour and the underside.
-function offset(x, y, z) {
-  const u = x + 0.55 * y,
-    v = z - 0.75 * y - 0.28 * u;
-  if (u <= -40 || u >= 40 || v <= -20 || v >= 50) return 0;
-  const dy = height(u, v) - y;
-  const w =
-    ramp((u + 35) / 22) *
-    ramp((36 - u) / 16) *
-    ramp((v + 20 + (u - 6 - Math.hypot(u - 6, 3)) * 0.31) / 21) *
-    ramp((46 - v) / 15);
-  return (0.94 * w + 0.24 * w * (1 - w)) * dy * ramp((9 - Math.abs(dy)) / 5);
-}
-export function fairHeel(p, n) {
-  const e = 0.01;
-  for (let k = 0; k < p.length; k += 3) {
-    const x = p[k],
-      y = p[k + 1],
-      z = p[k + 2];
-    if (z < 0) continue;
-    const d = offset(x, y, z);
-    if (!d) continue;
-    // Transform normals by the cofactor matrix of this displacement.
-    const a = (offset(x + e, y, z) - offset(x - e, y, z)) / (2 * e);
-    const b = (offset(x, y + e, z) - offset(x, y - e, z)) / (2 * e);
-    const c = (offset(x, y, z + e) - offset(x, y, z - e)) / (2 * e);
-    const f = -0.55 * n[k] + n[k + 1] + 0.75 * n[k + 2];
-    const det = 1 - 0.55 * a + b + 0.75 * c;
-    const i = n[k] * det - a * f,
-      j = n[k + 1] * det - b * f,
-      l = n[k + 2] * det - c * f;
-    const r = Math.hypot(i, j, l) || 1;
-    n[k] = i / r;
-    n[k + 1] = j / r;
-    n[k + 2] = l / r;
-    p[k] -= 0.55 * d;
-    p[k + 1] += d;
-    p[k + 2] += 0.75 * d;
+  faces.forEach((face, f) => {
+    const m = face.length,
+      center = sum(),
+      c = out.length;
+    for (const j of face) add(center, points[j], 1 / m);
+    out.push(center);
+    const edges = face.map((a, i) => {
+      const b = face[(i + 1) % m],
+        j = edge(a, b);
+      add(out[j], center, 0.25);
+      add(add(out[a], center), points[b]);
+      valence[a]++;
+      return j;
+    });
+    face.forEach((a, i) => {
+      quads.push([a, edges[i], c, edges[(i + m - 1) % m]]);
+      active.push(keep[f]);
+    });
+  });
+  for (let i = 0; i < n; i++) {
+    const v = valence[i];
+    if (!v) continue;
+    for (let j = 0; j < 3; j++)
+      out[i][j] = points[i][j] * (1 - 2 / v) + out[i][j] / (v * v);
   }
+  return {
+    points: out,
+    faces: quads,
+    keep: active,
+    lines: lines.map((line) =>
+      line.flatMap((a, i) => (i === 0 ? [a] : [edge(line[i - 1], a), a]))
+    ),
+  };
+}
+// The front turn uses regular quads up to the wheel opening.
+// Leave two unchanged control rows for the join and two for evaluation.
+const first = 16,
+  last = 32,
+  up = 30,
+  down = 44;
+export function cage(net, steps, insert) {
+  const points = [],
+    faces = [],
+    keep = [],
+    grid = [],
+    lines = [];
+  const vertex = (p) => points.push(p) - 1;
+  const face = (ids, on = true) => {
+    faces.push(ids);
+    keep.push(on);
+  };
+  for (let i = first - 9; i <= last + 4; i++) {
+    const [z, arc] = net[i];
+    grid[i] = arc.map(([x, y], k) =>
+      k < up - 4 || k > down + 6
+        ? -1
+        : vertex([x, y, z].map((v) => +v.toFixed(4)))
+    );
+  }
+  for (let i = first - 9; i < last + 4; i++)
+    for (let j = up - 4; j < down + 6; j++) {
+      if (i >= first && i < last && j >= up && j < down) continue;
+      const on = i >= first - 7 && i < last + 2 && j >= up - 2 && j < down + 4;
+      face(
+        [grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]],
+        on
+      );
+    }
+  insert({ points, vertex, face, grid, lines, first, last, up, down });
+  let patch = { points, faces, keep, lines };
+  for (let i = 0; i < steps; i++) patch = subdivide(patch);
+  return patch;
+}
+
+function geometry({ points, faces, keep }) {
+  const normals = points.map(sum),
+    inside = new Set(),
+    used = new Set();
+  for (let i = 0; i < faces.length; i++) {
+    const q = faces[i];
+    if (!keep[i]) {
+      for (const v of q) inside.add(v);
+      continue;
+    }
+    const [a, b, c, d] = q.map((j) => points[j]);
+    const u = add([...c], a, -1),
+      v = add([...d], b, -1);
+    const n = [
+      u[1] * v[2] - u[2] * v[1],
+      u[2] * v[0] - u[0] * v[2],
+      u[0] * v[1] - u[1] * v[0],
+    ];
+    const w = 1 / (Math.hypot(...n) || 1);
+    for (const j of q) {
+      used.add(j);
+      add(normals[j], n, w);
+    }
+  }
+  return { normals, used, boundary: inside };
+}
+function key([x, y, z]) {
+  return (
+    (Math.round(x * 1000) * 200000 + Math.round(y * 1000)) * 200000 +
+    Math.round(z * 1000)
+  );
+}
+
+export function mount(mesh, net, steps, insert) {
+  const patch = cage(net, steps, insert);
+  const p = mesh.p,
+    n = mesh.n,
+    indices = mesh.i;
+  // Match millimetre positions rather than relying on the boolean
+  // kernel to preserve vertex indices. Also check adjacent rounding bins
+  // when the Float32 export straddles a half-micron boundary.
+  const lookup = new Map();
+  for (let i = 0; i < p.length; i += 3)
+    if (p[i] < 0) lookup.set(key([p[i], p[i + 1], p[i + 2]]), i / 3);
+  function match(q) {
+    const id = lookup.get(key(q));
+    if (
+      id !== undefined &&
+      Math.hypot(...q.map((v, k) => v - p[3 * id + k])) < 0.0001
+    )
+      return id;
+    for (const x of [0, -0.0001, 0.0001])
+      for (const y of [0, -0.0001, 0.0001])
+        for (const z of [0, -0.0001, 0.0001]) {
+          const v = [q[0] + x, q[1] + y, q[2] + z];
+          const j = lookup.get(key(v));
+          if (
+            j !== undefined &&
+            Math.hypot(...q.map((v, k) => v - p[3 * j + k])) < 0.0001
+          )
+            return j;
+        }
+    throw Error("Missing shell join " + q);
+  }
+  // The regular loft uses the same cubic subdivision mask. Evaluate its
+  // retained boundary and interior separably, with the same 4 decimal
+  // input precision as the runtime script. No dependence on vertex order.
+  let samples = net
+    .slice(first - 9, last + 5)
+    .map(([z, r]) =>
+      r
+        .slice(up - 4, down + 7)
+        .map(([x, y]) => [x, y, z].map((v) => +v.toFixed(4)))
+    );
+  for (let step = 0; step < steps; step++) {
+    samples = halve(
+      samples.map((row) => halve(row, false).flat()),
+      false
+    ).map((row) =>
+      Array.from({ length: row.length / 3 }, (_, j) =>
+        row.slice(j * 3, j * 3 + 3)
+      )
+    );
+  }
+  const margin = 2 << steps;
+  const drop = new Uint8Array(p.length / 3);
+  for (let i = margin; i < samples.length - margin; i++) {
+    const row = samples[i];
+    for (let j = margin; j < row.length - margin; j++) drop[match(row[j])] = 1;
+  }
+  const { normals, used, boundary } = geometry(patch);
+  const ids = new Int32Array(patch.points.length);
+  // Reuse the exact rim indices; remap the original and the new
+  // interiors into one compact, indexed mesh.
+  for (const j of used)
+    if (boundary.has(j)) {
+      ids[j] = match(patch.points[j]);
+      drop[ids[j]] = 2;
+    }
+  const remap = new Int32Array(drop.length);
+  let count = 0;
+  for (let j = 0; j < drop.length; j++) if (drop[j] !== 1) remap[j] = count++;
+  for (const j of used) ids[j] = boundary.has(j) ? remap[ids[j]] : count++;
+  const pos = new Float32Array(count * 3),
+    normal = new Float32Array(pos.length);
+  for (let j = 0; j < drop.length; j++)
+    if (drop[j] !== 1) {
+      const dest = remap[j] * 3;
+      for (let k = 0; k < 3; k++) {
+        pos[dest + k] = p[3 * j + k];
+        normal[dest + k] = n[3 * j + k];
+      }
+    }
+  const triangles = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2];
+    if (!drop[a] || !drop[b] || !drop[c])
+      triangles.push(remap[a], remap[b], remap[c]);
+  }
+  for (const j of used)
+    if (!boundary.has(j)) {
+      pos.set(patch.points[j], 3 * ids[j]);
+      const v = normals[j],
+        w = Math.hypot(...v) || 1;
+      for (let k = 0; k < 3; k++) normal[3 * ids[j] + k] = v[k] / w;
+    }
+  patch.faces.forEach((q, i) => {
+    if (!patch.keep[i]) return;
+    const [a, b, c, d] = q.map((j) => ids[j]);
+    triangles.push(a, b, c, a, c, d);
+  });
+  mesh.p = pos;
+  mesh.n = normal;
+  mesh.i = new Uint32Array(triangles);
 }

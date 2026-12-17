@@ -1,12 +1,17 @@
+import { stations } from "./loft.js";
+import { well } from "./well.js";
+import { shell } from "./shell.js";
 import { crown } from "./crown.js";
 import { underside } from "./sole.js";
 import { thumb } from "./side.js";
 import { caps } from "./keys.js";
 export function mouse(level = 3) {
   const jobs = [];
+  let align = "body";
   function part(m, expr, x = 0, y = 0, z = 0, rx = 0, rz = 0) {
     jobs.push({
       id: jobs.length,
+      align,
       m,
       script: 'units("mm")\npiece = ' + expr,
       x,
@@ -16,397 +21,58 @@ export function mouse(level = 3) {
       rz,
     });
   }
-  const { PI, min, max, cos, sin } = Math;
+  const { PI, cos, sin } = Math;
   const loft = (r) =>
     "loft(" +
     JSON.stringify(r, (_, v) => (typeof v === "number" ? +v.toFixed(4) : v)) +
     ")";
   const sub = (n) => " | subsurf(" + n + ") | smooth(68)";
   const cross = (m, r, mods = "") => part(m, loft(r) + mods, 0, 0, 0, PI / 2);
-  // Longitudinal stations. Crown, roll, ridge, throat, wing, starboard, sole, ledge rise.
-  const net = [
-    [-58.8, 17, 1, -15, -14, -14, 15, 15.6, 0],
-    [-58, 18.2, 4, -23, -22, -21, 22, 13.8, 0],
-    [-53, 23.7, 5, -26.3, -23, -22, 24, 9.2, 0],
-    [-43, 30.7, 7, -27.18, -22, -22, 25, 5.68, 0.86],
-    [-32, 37.72, 8.91, -27.51, -21, -21, 26, 5.93, 1.6],
-    [-27, 40.94, 8.96, -27.52, -20.45, -26.6, 26, 6.2, 4.6],
-    [-23, 43.59, 8.82, -27.53, -20, -31.85, 26, 6.32, 6.5],
-    [-20, 45.2, 9.15, -27.5, -20.1, -31.12, 26, 6.32, 7.1],
-    [-17, 46.69, 9.55, -27.48, -20.4, -31.7, 26, 6.28, 7.2],
-    [-12, 49.12, 9.91, -27.45, -20, -43.95, 26.25, 6.81, 4.9],
-    [-6, 51.98, 10.52, -27.33, -21, -48.45, 26.95, -0.34, 3.18],
-    [3, 55.14, 11.36, -27, -22.5, -49.45, 28.74, 0, 2.6],
-    [15, 56.13, 11, -27, -21.95, -51.46, 30, 0, 2.7],
-    [27, 53.9, 8, -26, -24, -52.8, 30, 0, 2.8],
-    [38, 46.7, 6, -24, -28, -49.78, 28.55, -1, 4.92],
-    [47, 39.91, 4, -21.4, -26.2, -36.5, 24.42, 4.4, 4.9],
-    [54, 33.45, 3, -17.7, -20.3, -24.3, 18.2, 11.28, 3.65],
-    [59, 28.76, 1.5, -13, -13, -16, 12, 16.8, 2.1],
-    [62, 25, 0.6, -6, -6, -8, 6, 20.85, 1],
-    [62.55, 23.6, 0.1, -1, -1, -1.2, 0.3, 23, 0.1],
-  ];
-  // Spread the turn from the thumb shelf into the palm across the upper rings.
-  const heel = new Map([
-    [
-      -12,
-      [
-        [-14.3, 49.12],
-        [-25.45, 48.0],
-        [-27.45, 46.5],
-        [-27.45, 40.1],
-        [-22.1, 34.9],
-        [-20.0, 29.3],
-        [-23.4, 23.7],
-        [-29.0, 17.0],
-        [-36.2, 14.5],
-      ],
-    ],
-    [
-      -6,
-      [
-        [-14.2, 51.98],
-        [-25.33, 50.88],
-        [-27.33, 49.38],
-        [-27.33, 40.2],
-        [-22.4, 33.3],
-        [-20.5, 26.0],
-        [-24.0, 19.6],
-        [-30.3, 12.6],
-        [-40.0, 6.9],
-      ],
-    ],
-    [
-      3,
-      [
-        [-14.0, 55.14],
-        [-25.0, 54.04],
-        [-27.0, 52.54],
-        [-27.0, 42.5],
-        [-23.0, 35.3],
-        [-21.78, 27.153],
-        [-24.472, 19.897],
-        [-30.884, 12.539],
-        [-40.951, 7.707],
-      ],
-    ],
-    [
-      15,
-      [
-        [-14.0, 56.13],
-        [-24.65, 54.4],
-        [-28.2, 52.11],
-        [-26.32, 42.55],
-        [-22.95, 36.0],
-        [-21.268, 29.1],
-        [-25.073, 19.43],
-        [-31.926, 12.147],
-        [-41.466, 8.182],
-      ],
-    ],
-    [
-      27,
-      [
-        [-10.7, 52.8],
-        [-15.38, 50.2],
-        [-19.2, 45.55],
-        [-18.983, 40.129],
-        [-20.041, 34.88],
-        [-21.797, 26.522],
-        [-28.015, 17.61],
-        [-35.725, 11.113],
-        [-45.328, 7.6],
-      ],
-    ],
-    [
-      38,
-      [
-        [-8.2, 46.0],
-        [-12.0, 43.7],
-        [-14.97, 39.65],
-        [-17.222, 34.316],
-        [-18.831, 28.503],
-        [-20.96, 22.799],
-        [-28.972, 16.083],
-        [-38.77, 9.807],
-        [-45.585, 7.208],
-      ],
-    ],
-    [
-      47,
-      [
-        [-7.4, 39.5],
-        [-10.3, 37.6],
-        [-12.65, 34.9],
-        [-14.575, 30.491],
-        [-16.286, 27.79],
-        [-18.979, 24.289],
-        [-25.658, 18.387],
-        [-30.871, 13.222],
-        [-35.0, 12.0],
-      ],
-    ],
-    [
-      54,
-      [
-        [-7.773, 32.607],
-        [-10.126, 30.792],
-        [-11.445, 28.455],
-        [-12.322, 28.139],
-        [-14.092, 26.672],
-        [-16.274, 25.052],
-        [-17.852, 22.709],
-        [-19.964, 20.435],
-        [-23.372, 15.979],
-      ],
-    ],
-    [
-      59,
-      [
-        [-4, 28.5],
-        [-5.45, 28.2],
-        [-6.95, 27.5],
-        [-8.2, 26.7],
-        [-9.38, 25.8],
-        [-10.52, 24.7],
-        [-11.85, 23.5],
-        [-13.16, 22.05],
-        [-14.45, 20.4],
-        [-15.8, 19.1],
-      ],
-    ],
-  ]);
-  // Lift the shoulder above the waist, then carry the outermost point
-  // up around the heel. Each station runs from the sole to the palm.
-  const outer = new Map([
-    [
-      -12,
-      [
-        [26.2, 7.8],
-        [28.2, 9.8],
-        [29.55, 23.5],
-        [27.4, 35.9],
-        [27.35, 39.2],
-        [19.1, 45.1],
-      ],
-    ],
-    [
-      -6,
-      [
-        [26.8, 0.7],
-        [28.75, 2.7],
-        [30.05, 18],
-        [27.05, 35.2],
-        [27.32, 41.58],
-        [19.7, 47.9],
-      ],
-    ],
-    [
-      3,
-      [
-        [27, 1.4],
-        [30, 3.7],
-        [31.23, 14],
-        [28.18, 30.8],
-        [27.33, 40.6],
-        [20.28, 49.1],
-      ],
-    ],
-    [
-      15,
-      [
-        [26.3, 2.2],
-        [31.15, 5],
-        [32.87, 12.8],
-        [27.78, 26.5],
-        [25.26, 39.6],
-        [19.35, 49.3],
-      ],
-    ],
-    [
-      27,
-      [
-        [25, 2.8],
-        [31.43, 5.8],
-        [33.23, 11.95],
-        [27.01, 26.5],
-        [23.7, 39.45],
-        [17.7, 47.7],
-      ],
-    ],
-    [
-      38,
-      [
-        [20.1, 4.5],
-        [27.93, 8.2],
-        [32.48, 11.95],
-        [25.5, 24.75],
-        [21.32, 34.0],
-        [15.75, 42],
-      ],
-    ],
-    [
-      47,
-      [
-        [17.15, 9],
-        [24.11, 13.6],
-        [28.61, 15.08],
-        [23.36, 22.5],
-        [19.81, 28.95],
-        [14.21, 35.8],
-      ],
-    ],
-    [
-      54,
-      [
-        [14.1, 14],
-        [18.02, 17.3],
-        [22.65, 18.4],
-        [18.14, 22.4],
-        [12.65, 25],
-        [8.91, 30],
-      ],
-    ],
-    [
-      59,
-      [
-        [9, 19],
-        [12.16, 20],
-        [15.26, 21.2],
-        [12.3, 23.3],
-        [9.64, 25.4],
-        [6.2, 27],
-      ],
-    ],
-    [
-      62,
-      [
-        [5.682, 21.1954],
-        [6.3997, 21.5784],
-        [6.8303, 21.6314],
-        [5.6098, 22.3369],
-        [4.9699, 23.2755],
-        [3.4252, 24.2988],
-      ],
-    ],
-  ]);
-  function section([z, h, d, l, t, w, r, b, a]) {
-    t = max(t, w + min(3, (h - b) * 0.32));
-    d = min(d, (h - b) * 0.5);
-    const f = b + a,
-      s = h - f,
-      k = min(1, s / 24),
-      q = min(1, s / 11),
-      c = h - d;
-    const p = [
-      [w, f + 0.035 * s],
-      [w + 0.1 * q, f + 0.013 * s],
-      [w + 0.5 * q, f],
-      [w + (t - w) * 0.59, f * 0.91 + b * 0.09],
-      [t + Math.max(0, a - 3) * 1.9, b - Math.max(0, a - 3) * 0.15],
-      [r * 0.62, b],
-      [r - 2 * k, b + 1 * k],
-      [r, b + 3 * k],
-      [r + 1.2 * k, b + (c - b) * 0.65],
-      [r, c - 2 * k],
-      [r - 1 * k, c],
-      [r * 0.7, h - d * 0.41],
-      [r * 0.23, h - d * 0.08],
-      [-3 * k, h + 0.25 * k],
-      [l * 0.52, h],
-      [l + 2 * k, h - 1.1 * k],
-      [l, h - 2.6 * k],
-      [l, f + 0.76 * s],
-      [0.36 * l + 0.64 * t, f + 0.62 * s],
-      [t, f + 0.47 * s],
-      [t, f + 0.32 * s],
-      [t + 0.115 * (w - t), f + 0.132 * s],
-      [t + 0.55 * (w - t), f + 0.066 * s],
-      [w + 0.5 * q, f + 0.05 * s],
-    ];
-    if (z <= -58 || z > 62)
-      return [
-        z,
-        p.map((_, i) => {
-          let a =
-            ([
-              199, 211, 222, 233, 248, 298, 316, 330, 355, 376, 387, 410, 435,
-              454, 480, 495, 506, 513, 524, 534, 543, 547, 552, 555,
-            ][i] *
-              PI) /
-            180;
-          return [
-            (z < 0
-              ? z === -58.8
-                ? cos(a) > 0
-                  ? 5
-                  : 12
-                : z === -58
-                ? cos(a) > 0
-                  ? 10
-                  : 20
-                : 24
-              : z === 62
-              ? 6
-              : 0.35) *
-              cos(a) -
-              0.5,
-            (z < 0 ? (h + b) / 2 : 23.36) +
-              (z < 0 ? s * 0.45 : z === 62 ? 2 : 0.13) * sin(a),
-          ];
-        }),
-      ];
-    const flank = outer.get(z);
-    if (flank) {
-      p.splice(6, 6, ...flank);
-      const rise = Math.max(0, Math.min(1, (z + 9) / 35));
-      const roll = rise * rise * (3 - 2 * rise) * Math.min(1, (h - b) / 31);
-      p[12][0] -= 0.7 * roll;
-      p[12][1] -= 0.8 * roll;
-    } else {
-      const spread = z === -53 ? -0.85 : z < -24 ? 1.74 : 1.97;
-      for (let i = 6; i <= 11; i++) p[i][0] += spread * (i === 11 ? 0.38 : 1);
-    }
-    const lip = Math.exp(-(((z + 15) / 12) ** 2));
-    p[3][0] += 4.2 * lip;
-    p[3][1] += 0.52 * lip;
-    p[4][0] += 2 * lip;
-    p[22][1] += 0.22 * lip;
-    const hollow = Math.exp(-(((z - 6) / 23) ** 2));
-    p[18][0] += 1.12 * hollow;
-    p[19][0] += 1.65 * hollow;
-    p[20][0] += 1.1 * hollow;
-    p[21][0] += 1.1 * hollow;
-    p[22][1] += 0.46 * hollow;
-    // Release the thumb undercut into a wide, tangent heel profile.
-    const fair = heel.get(z);
-    if (fair) {
-      p.splice(14, fair.length, ...fair);
-      if (z === 54) p[23] = [-24.1021, 15.6855];
-    } else if (z > 54) {
-      const steps = [
-        0.18, 0.3, 0.405, 0.5, 0.59, 0.68, 0.765, 0.85, 0.93, 0.985,
-      ];
-      for (const [j, u] of steps.entries()) {
-        p[14 + j] = [
-          -3 * k + (w + 3 * k) * u,
-          h - s * 0.96 * Math.pow(u * u * (3 - 2 * u), 1.24),
-        ];
-      }
-    }
-
-    return [z, p];
-  }
-  const rings = net.map(section),
+  const rings = shell(),
     surface = crown(rings);
-  cross("rubber", rings, sub(level) + " | cut(box(9,17,22,at=(0,36,-33)))");
+  // Shared centres keep the shell opening, deck and recessed switch registered.
+  const slotZ = -36.55,
+    buttonZ = -13.34;
+  const bore = (w, h, z, r) =>
+    " | cut(box(" +
+    [w, 38, h] +
+    ",at=(0,41," +
+    z +
+    ")) | bevel(all," +
+    r +
+    ",segs=5))";
+  const button = well(loft, buttonZ, 48.4, 25.5, 5.74, 8.68, 1.08, 0.28, 0.82);
+  const net = stations(rings),
+    steps = Math.max(1, level - 1);
+  cross("rubber", net, sub(steps) + bore(9.54, 21.8, slotZ, 1.02) + button);
+  align = "cap";
   caps(part, loft, sub, surface);
+  align = "plate";
   function deck(seal) {
-    const w = seal ? 7.31 : 6.73;
+    const radius = seal ? 1.93 : 1.52;
+    const front = seal ? -49.68 : -48.94;
     const levels = [
-      -49.37, -49.21, -48.7, -45, -39, -32, -26, -21, -18, -15, -13, -11.8,
+      front,
+      front + 0.06,
+      front + 0.26,
+      front + 0.64,
+      front + 1.1,
+      front + 1.62,
+      front + 2.23,
+      -45,
+      -39,
+      -32,
+      -26,
+      -21,
+      -18,
+      -15,
+      -13,
+      -11.8,
     ];
     return levels.map((z, j) => {
+      const h = Math.max(0, radius - (z - front));
+      const w =
+        (seal ? 7.38 : 6.74) - radius + Math.sqrt(radius * radius - h * h);
       const face = [
         -w,
         -w + 0.12,
@@ -419,22 +85,21 @@ export function mouse(level = 3) {
         w,
       ].map((x) => {
         const t = z + 62;
-        const front =
+        const nose =
           19.3 +
           0.781 * t -
           0.00358 * t * t -
           (4 + 0.15 * t) * ((x + 6) / 33) ** 2;
         const f = Math.min(1, Math.max(0, (z + 36) / 17));
-        const top =
-          front + (surface(x, z) + 0.16 - front) * f * f * (3 - 2 * f);
+        const top = nose + (surface(x, z) + 0.16 - nose) * f * f * (3 - 2 * f);
         const edge =
           Math.abs(x) > w - 0.1 ? 0.17 : Math.abs(x) > w - 0.3 ? 0.045 : 0;
         return [
           x,
           top -
-            (seal ? 0.24 : edge) -
+            (seal ? 0.72 : edge) -
             (j === 0 ? 0.28 : 0) -
-            Math.max(0, z + 15) ** 2 * 0.045,
+            Math.max(0, z + 19) ** 2 * 0.017,
         ];
       });
       return [
@@ -443,21 +108,25 @@ export function mouse(level = 3) {
       ];
     });
   }
-  cross("key", deck(false), sub(2) + " | cut(box(8.15,40,19,at=(0,35,-35.4)))");
   cross(
-    "seal",
-    deck(true),
-    sub(2) + " | cut(box(7.94,40,18.8,at=(0,35,-35.4)))"
+    "key",
+    deck(false),
+    sub(2) +
+      well(loft, slotZ, 36.26, 29.4, 8.04, 18.74, 0.72, 0.85, 1.18) +
+      button
   );
+  cross("seal", deck(true), sub(2) + bore(8.03, 18.8, slotZ, 0.67) + button);
   const box = (m, x, y, z, w, h, d, r, a = 0) =>
     part(m, "box(" + [w, d, h] + ") | bevel(all," + r + ",segs=4)", x, y, z, a);
-  box("black", 0, 47.84, -13, 6.1, 2.3, 9.3, 0.84, -0.43);
-  box("key", 0, 47.98, -13, 4.94, 2.38, 8.08, 0.81, -0.43);
+  align = "button";
+  box("seal", 0, 46.23, buttonZ, 6.48, 2.2, 10.7, 1.04, -0.45);
+  box("key", 0, 47.18, buttonZ + 0.16, 5.1, 2.55, 8.98, 0.91, -0.45);
+  align = undefined;
   thumb(part, loft, sub);
   for (const side of [false, true]) {
     const [x, y, z, r, d, n] = side
       ? [-25.84, 41.96, -0.54, 5.67, 17.5, 41]
-      : [0, 29.98, -33.37, 11.32, 6.95, 60];
+      : [0, 30.65, slotZ + 2.33, 10.64, 6.69, 86];
     const angle = side ? -0.34 : 0;
     const wheel = (m, expr, offset) =>
       part(
@@ -473,17 +142,45 @@ export function mouse(level = 3) {
       for (const sign of [-1, 1])
         wheel(
           "alloy",
-          "cyl(10.44,0.38,segs=96) | bevel(all,0.16,segs=3)",
+          "cyl(10.36,0.38,segs=96) | bevel(all,0.16,segs=3)",
           sign * d * 0.493
         );
     // Narrow machined flats separated by recessed, dark flutes.
-    wheel("black", "cyl(" + (r - 0.19) + "," + d * 0.925 + ",segs=128)", 0);
+    const gap = side ? 0.122 : 0.221;
+    const knurl = (0.45 - gap / 2) / 2;
+    // The flutes sit above a dark barrel, interrupted by the recessed metal waist.
+    if (side)
+      wheel("black", "cyl(" + (r - 0.19) + "," + d * 0.925 + ",segs=128)", 0);
+    else {
+      const waist = (d * gap) / 2;
+      const circles = [
+        [-d * 0.46, r - 0.17],
+        [-waist, r - 0.17],
+        [-waist + 0.02, r - 0.66],
+        [waist - 0.02, r - 0.66],
+        [waist, r - 0.17],
+        [d * 0.46, r - 0.17],
+      ];
+      wheel(
+        "black",
+        loft(
+          circles.map(([at, radius]) => [
+            at,
+            Array.from({ length: 96 }, (_, i) => [
+              radius * cos((i * PI) / 48),
+              radius * sin((i * PI) / 48),
+            ]),
+          ])
+        ),
+        0
+      );
+    }
     wheel(
       "silver",
       "cyl(" +
-        (r + 0.025) +
+        (r + (side ? 0.025 : -0.51)) +
         "," +
-        d * 0.122 +
+        d * (gap + 0.005) +
         ",segs=128) | bevel(all,0.08,segs=3)",
       0
     );
@@ -511,10 +208,10 @@ export function mouse(level = 3) {
       wheel(
         "metal",
         loft([
-          [-d * 0.193, ring],
-          [d * 0.193, ring],
+          [-d * knurl, ring],
+          [d * knurl, ring],
         ]) + " | cut(cyl(2,12)) | flat()",
-        sign * d * 0.257
+        sign * d * (0.45 - knurl)
       );
       wheel(
         "silver",
@@ -562,5 +259,5 @@ export function mouse(level = 3) {
   });
   cross("base", outsole, sub(2));
   underside(part, loft, sub, box, cross);
-  return jobs;
+  return { jobs, net, steps };
 }

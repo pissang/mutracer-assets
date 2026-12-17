@@ -9,7 +9,7 @@ export function caps(part, loft, sub, surface) {
           surface(x, z) +
             0.032 -
             0.052 * Math.min(1, Math.max(0, (x - 14) / 6)),
-      ].map((v) => +v.toFixed(4))
+      ].map((v) => +v.toFixed(4)),
     );
     part("seal", "tube(" + JSON.stringify(path) + ",r=" + r + ")");
   }
@@ -109,7 +109,7 @@ export function caps(part, loft, sub, surface) {
               (v[1] =
                 surface(sx, v[0]) +
                 [0.027, 0.148, 0.086][j] -
-                0.085 * Math.min(1, Math.max(0, (sx - 14) / 6)))
+                0.085 * Math.min(1, Math.max(0, (sx - 14) / 6))),
           );
       if (x === widths.at(-1)) {
         const z0 = sign < 0 ? -30 : -36;
@@ -118,7 +118,7 @@ export function caps(part, loft, sub, surface) {
           if (seal && f > 0 && sign > 0)
             q[1] = Math.max(
               q[1],
-              surface(sx, q[0]) + 0.07 - (1 - f) ** 3 * 0.25
+              surface(sx, q[0]) + 0.07 - (1 - f) ** 3 * 0.25,
             );
           if (!seal) q[1] -= 0.28 * (1 - f);
         }
@@ -133,7 +133,7 @@ export function caps(part, loft, sub, surface) {
       const tool =
         " | cut(box(65,44," +
         2 * slot +
-        ",at=(-35,27.5,0)) | bevel(all,1.3,segs=6))";
+        ",at=(-35,27.5,0)) | bevel(all,2.08,segs=9))";
       part(
         seal ? "seal" : "key",
         loft(rings) + sub(2) + tool,
@@ -141,7 +141,7 @@ export function caps(part, loft, sub, surface) {
         0,
         0,
         0,
-        -Math.PI / 2
+        -Math.PI / 2,
       );
     }
     const shifted = sign < 0 ? 26.94 : 25.1;
@@ -156,7 +156,7 @@ export function caps(part, loft, sub, surface) {
     border.push(
       [sign * (shifted - 0.39), stop - 0.1],
       [sign * (shifted - 0.1), stop - 0.36],
-      [sign * shifted, stop - 0.85]
+      [sign * shifted, stop - 0.85],
     );
     const end = sign < 0 ? -50 : -40;
     for (let j = 1; j <= 40; j++) {
@@ -180,10 +180,10 @@ export function caps(part, loft, sub, surface) {
       reveal(
         Array.from({ length: 9 }, (_, i) => [
           -shifted - 0.17 * i,
-          stop + 0.12 * i,
-          corner - 0.055 * i * i,
+          stop + 0.16 * i,
+          corner - 0.063 * i * i,
         ]),
-        0.33
+        0.33,
       );
     }
     reveal(border, sign < 0 ? 0.36 : 0.215);
@@ -192,7 +192,7 @@ export function caps(part, loft, sub, surface) {
         7 * sign,
         tail(7) + 0.31 - j * 0.85,
       ]),
-      0.215
+      0.215,
     );
   }
 }

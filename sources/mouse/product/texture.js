@@ -11,7 +11,7 @@ export function texture() {
       z +
         22 -
         0.071 * max(0, y - 21) ** 2 * sat(1 - z / 22) -
-        0.018 * max(0, 21 - y) ** 2
+        0.018 * max(0, 21 - y) ** 2,
     );
     const mask = sat((edge - 0.4) * 0.62) * sat((41 + 0.72 * z - y) / 23);
     // Fit the groove phase in surface coordinates. Ease the spacing
@@ -26,14 +26,9 @@ export function texture() {
           0.4551 * v +
           0.0803 * v * v +
           u * (-0.2506 - 0.1252 * v + 0.007 * u));
-    const q = t - Math.floor(t);
-    return (
-      mask * 0.012 * q * (1 - q ** 25) -
-      0.32 *
-        max(0, 1 - Math.abs(edge) * 2.54) *
-        sat((9 - z) / 10) *
-        sat((y + 5) / 8)
-    );
+    const phase = t + 0.18 * (1.55 - t);
+    const q = phase - Math.floor(phase);
+    return mask * 0.012 * q * (1 - q ** 25);
   };
   let seed = 1;
   for (let j = 0; j < n; j++)
@@ -54,12 +49,9 @@ export function texture() {
           128 + k,
           255,
         ],
-        off
+        off,
       );
-      const v = max(
-        0,
-        min(255, 164 - 95 * sat(-a * 6) - 127 * sat(a * 61) + noise * 0.29)
-      );
+      const v = max(0, min(255, 164 - 120 * sat(a * 58) + noise * 0.7));
       colors.set([v, v, v, 255], off);
     }
   return { n, pixels, colors };

@@ -1,6 +1,7 @@
+import { seam } from "./bezel.js";
 // Millimetres. The seam follows the long thumb shelf and rolls into
 // an elliptical return under the right shoulder.
-export function border(x, y, z) {
+function border(x, y, z) {
   const rear = Math.max(z - 24, 0);
   const outside =
     x >= 0
@@ -25,8 +26,8 @@ export function splitRim(mesh) {
     skin = [],
     base = [],
     edges = new Map();
-  const d = Array.from({ length: p.length / 3 }, (_, i) =>
-    border(p[3 * i], p[3 * i + 1], p[3 * i + 2])
+  let d = Array.from({ length: p.length / 3 }, (_, i) =>
+    border(p[3 * i], p[3 * i + 1], p[3 * i + 2]),
   );
   let width = 0,
     stride = d.length;
@@ -50,62 +51,81 @@ export function splitRim(mesh) {
     edges.set(key, id);
     return id;
   }
-  function cut(a, b, c) {
+  function cut(a, b, c, hi, lo) {
     const ab = cross(a, b),
       ac = cross(a, c);
-    const hi = width ? rim : base,
-      lo = width ? seal : skin;
+
     const [one, two] = d[a] > width ? [hi, lo] : [lo, hi];
     if (a !== ab && a !== ac && ab !== ac) one.push(a, ab, ac);
     if (ab !== b) two.push(ab, b, c);
     if (ac !== c && ab !== ac) two.push(ab, c, ac);
   }
-  for (let i = 0; i < mesh.i.length; i += 3) {
-    const a = mesh.i[i],
-      b = mesh.i[i + 1],
-      c = mesh.i[i + 2];
-    const A = d[a] > 0,
-      B = d[b] > 0,
-      C = d[c] > 0;
-    if (A === B && B === C) {
-      const down = n[3 * a + 1] + n[3 * b + 1] + n[3 * c + 1];
-      const z = p[a * 3 + 2];
-      const under =
-        down < -1.42 &&
-        p[3 * a + 1] <
-          8.2 +
-            8 * Math.exp(-(((z + 20) / 10) ** 2)) +
-            Math.max(0, z - 39) * 0.71 +
-            Math.max(0, -z - 42) * 0.59;
-      (A || under ? base : skin).push(a, b, c);
-    } else if (B === C) cut(a, b, c);
-    else if (C === A) cut(b, c, a);
-    else cut(c, a, b);
+  function underside(a, b, c) {
+    const down = n[3 * a + 1] + n[3 * b + 1] + n[3 * c + 1];
+    const z = p[a * 3 + 2];
+    return (
+      down < -1.42 &&
+      p[3 * a + 1] <
+        8.2 +
+          8 * Math.exp(-(((z + 20) / 10) ** 2)) +
+          Math.max(0, z - 39) * 0.71 +
+          Math.max(0, -z - 42) * 0.59
+    );
   }
-  edges.clear();
-  stride = d.length;
+  pass(mesh.i, base, skin, (a, b, c) =>
+    Math.max(d[a], d[b], d[c]) <= 0 && underside(a, b, c) ? base : null,
+  );
   width = 0.114;
-  for (let i = 0; i < base.length; i += 3) {
-    const a = base[i],
-      b = base[i + 1],
-      c = base[i + 2];
-    if (Math.min(d[a], d[b], d[c]) < 0) {
-      rim.push(a, b, c);
-      continue;
-    }
-    const A = d[a] > width,
-      B = d[b] > width,
-      C = d[c] > width;
-    if (A === B && B === C) (A ? rim : seal).push(a, b, c);
-    else if (B === C) cut(a, b, c);
-    else if (C === A) cut(b, c, a);
-    else cut(c, a, b);
+  pass(base, rim, seal, (a, b, c) =>
+    Math.min(d[a], d[b], d[c]) < 0 ? rim : null,
+  );
+  // Continue the reveal below the barrel and turn down around the front
+  // of the thumb recess. Both sides of this line are the same rubber.
+  stride = p.length / 3;
+  d = Array.from({ length: stride }, (_, i) =>
+    seam(p[3 * i + 1], p[3 * i + 2]),
+  );
+  const front = [],
+    rest = [];
+  for (let j = 0; j < skin.length; j += 3) {
+    const a = skin[j],
+      b = skin[j + 1],
+      c = skin[j + 2];
+    if (p[a * 3] > -15 || p[3 * a + 2] > -6.3 || p[3 * a + 1] < 11.6)
+      rest.push(a, b, c);
+    else front.push(a, b, c);
   }
+  function pass(indices, hi, lo, route) {
+    edges.clear();
+    stride = d.length;
+    for (let j = 0; j < indices.length; j += 3) {
+      const a = indices[j],
+        b = indices[j + 1],
+        c = indices[j + 2];
+      const target = route?.(a, b, c);
+      if (target) {
+        target.push(a, b, c);
+        continue;
+      }
+      const A = d[a] > width,
+        B = d[b] > width,
+        C = d[c] > width;
+      if (A === B && B === C) (A ? hi : lo).push(a, b, c);
+      else if (B === C) cut(a, b, c, hi, lo);
+      else if (C === A) cut(b, c, a, hi, lo);
+      else cut(c, a, b, hi, lo);
+    }
+  }
+  const outer = [];
+  width = -0.085;
+  pass(front, outer, rest);
+  width = 0.085;
+  pass(outer, rest, seal);
   mesh.p = new Float32Array(p);
   mesh.n = new Float32Array(n);
   mesh.u = new Float32Array(u);
-  mesh.i = new Uint32Array(skin);
-  // The seam only uses two thin loops. Avoid uploading another full shell.
+  mesh.i = new Uint32Array(rest);
+  // The seams only use thin strips. Avoid uploading another full shell.
   const ids = new Map(),
     positions = [],
     normals = [];
