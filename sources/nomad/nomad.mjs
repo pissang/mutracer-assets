@@ -14,6 +14,7 @@ const views = {
   Bridge: [[25, 18, 23], [17.4, 17.86, 10], 44],
   Hydraulics: [[-22.35, 3.65, 20.2], [-17.8, 6.92, 13], 54],
   Aerial: [[-40, 40, 51], [0, 8, 0], 44],
+  Salt: [[-15, 0.76, 22], [-13, 0.06, 19], 49],
 }
 const slider = (label, min, max, value, step, icon) => ({ type: 'number', label, min, max, default: value, step, icon })
 export const controls = {
@@ -45,37 +46,200 @@ function noise(x, y, n = 4096, m = n) {
     v = smooth(y - j)
   return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v)
 }
-function salt(u, v) {
-  const n = 16
-  const bend = (x, y) =>
-    0.28 * (noise(x * 32, y * 32, 32) - 0.5) +
-    0.087 * (noise(x * 128, y * 128, 128) - 0.5) +
-    0.036 * noise(x * 512, y * 512, 512)
-  const x = n * u + bend(u, v),
-    y = n * v + bend(v, u)
-  let first = 9,
-    second = 9,
-    albedo = 0
-  for (let i = floor(x) - 1; i <= floor(x) + 1; i++)
-    for (let j = floor(y) - 1; j <= floor(y) + 1; j++) {
-      const a = noise(i, j, n),
-        b = noise(j, i + 3, n)
-      const d = (i + 0.12 + 0.76 * a - x) ** 2 + (j + 0.12 + 0.76 * b - y) ** 2
-      if (d < first) {
-        second = first
-        first = d
-        albedo = a
-      } else second = min(d, second)
-    }
-  return [sqrt(second) - sqrt(first), albedo]
+// One UV unit is a metre. Nothing in the salt shading is rasterised at setup.
+async function halite(load) {
+  const scale = (id, frequency) => `
+    <multiply name="${id}" type="vector2">
+      <input name="in1" type="vector2" nodename="uv"/>
+      <input name="in2" type="float" value="${frequency}"/>
+    </multiply>`
+  const grain = (id, frequency, amplitude, type) => `
+    ${scale(id + '_uv', frequency)}
+    <noise2d name="${id}" type="${type}">
+      <input name="texcoord" type="vector2" nodename="${id}_uv"/>
+      <input name="amplitude" type="float" value="${amplitude}"/>
+    </noise2d>`
+  const mineral = (id, frequency, amplitude) => `
+    <multiply name="${id}_position" type="vector3">
+      <input name="in1" type="vector3" nodename="point"/>
+      <input name="in2" type="float" value="${frequency}"/>
+    </multiply>
+    <noise3d name="${id}" type="vector3">
+      <input name="position" type="vector3" nodename="${id}_position"/>
+      <input name="amplitude" type="float" value="${amplitude}"/>
+    </noise3d>`
+  const source = `<materialx version="1.39" colorspace="lin_rec709">
+  <nodegraph name="NG_Salt">
+    <texcoord name="uv" type="vector2"/>
+    <texcoord name="section" type="vector2">
+      <input name="index" type="integer" value="1"/>
+    </texcoord>
+    <extract name="gap" type="float">
+      <input name="in" type="vector2" nodename="section"/>
+      <input name="index" type="integer" value="0"/>
+    </extract>
+    <position name="point" type="vector3"/>
+    ${grain('warp', 1.6, 0.19, 'vector2')}
+    ${mineral('nodules', 54, 0.35)}
+    ${mineral('crystals', 396, 0.52)}
+    ${mineral('dust', 1618, 0.32)}
+    <add name="powder" type="vector3">
+      <input name="in1" type="vector3" nodename="crystals"/>
+      <input name="in2" type="vector3" nodename="dust"/>
+    </add>
+    <add name="grains" type="vector3">
+      <input name="in1" type="vector3" nodename="powder"/>
+      <input name="in2" type="vector3" nodename="nodules"/>
+    </add>
+    <extract name="flecks" type="float">
+      <input name="in" type="vector3" nodename="grains"/>
+      <input name="index" type="integer" value="2"/>
+    </extract>
+    <multiply name="chips" type="float">
+      <input name="in1" type="float" nodename="flecks"/>
+      <input name="in2" type="float" value="0.026"/>
+    </multiply>
+    <add name="edge" type="float">
+      <input name="in1" type="float" nodename="gap"/>
+      <input name="in2" type="float" nodename="chips"/>
+    </add>
+    <smoothstep name="crust" type="float">
+      <input name="in" type="float" nodename="edge"/>
+      <input name="low" type="float" value="0.029"/>
+      <input name="high" type="float" value="0.068"/>
+    </smoothstep>
+    <smoothstep name="interior" type="float">
+      <input name="in" type="float" nodename="gap"/>
+      <input name="low" type="float" value="0.056"/>
+      <input name="high" type="float" value="0.164"/>
+    </smoothstep>
+    ${grain('ochre', 3.7, 0.38, 'float')}
+    ${scale('shards', 9.6)}
+    <add name="jagged" type="vector2">
+      <input name="in1" type="vector2" nodename="shards"/>
+      <input name="in2" type="vector2" nodename="warp"/>
+    </add>
+    <worleynoise2d name="splits" type="vector2">
+      <input name="texcoord" type="vector2" nodename="jagged"/>
+    </worleynoise2d>
+    <dotproduct name="hairline" type="float">
+      <input name="in1" type="vector2" nodename="splits"/>
+      <input name="in2" type="vector2" value="-1,1"/>
+    </dotproduct>
+    <smoothstep name="etched" type="float">
+      <input name="in" type="float" nodename="hairline"/>
+      <input name="low" type="float" value="0.003"/>
+      <input name="high" type="float" value="0.059"/>
+    </smoothstep>
+    <mix name="saltDust" type="float">
+      <input name="bg" type="float" value="-0.225"/>
+      <input name="fg" type="float" value="0.034"/>
+      <input name="mix" type="float" nodename="etched"/>
+    </mix>
+    <add name="stain" type="float">
+      <input name="in1" type="float" nodename="saltDust"/>
+      <input name="in2" type="float" nodename="ochre"/>
+    </add>
+    <add name="mottle" type="float">
+      <input name="in1" type="float" nodename="flecks"/>
+      <input name="in2" type="float" nodename="stain"/>
+    </add>
+    <smoothstep name="purity" type="float">
+      <input name="in" type="float" nodename="mottle"/>
+      <input name="low" type="float" value="-0.51"/>
+      <input name="high" type="float" value="0.32"/>
+    </smoothstep>
+    <mix name="pan" type="color3">
+      <input name="bg" type="color3" value="0.344,0.215,0.168"/>
+      <input name="fg" type="color3" value="0.995,0.86,0.77"/>
+      <input name="mix" type="float" nodename="purity"/>
+    </mix>
+    <mix name="rim" type="color3">
+      <input name="bg" type="color3" value="0.934,0.792,0.636"/>
+      <input name="fg" type="color3" nodename="pan"/>
+      <input name="mix" type="float" nodename="interior"/>
+    </mix>
+    <mix name="surface" type="color3">
+      <input name="bg" type="color3" value="0.11,0.054,0.027"/>
+      <input name="fg" type="color3" nodename="rim"/>
+      <input name="mix" type="float" nodename="crust"/>
+    </mix>
+    <mix name="matte" type="float">
+      <input name="bg" type="float" value="0.91"/>
+      <input name="fg" type="float" value="0.41"/>
+      <input name="mix" type="float" nodename="purity"/>
+    </mix>
+    <mix name="granularity" type="float">
+      <input name="bg" type="float" value="1.28"/>
+      <input name="fg" type="float" value="0.78"/>
+      <input name="mix" type="float" nodename="interior"/>
+    </mix>
+    <add name="encoded" type="vector3">
+      <input name="in1" type="vector3" nodename="grains"/>
+      <input name="in2" type="vector3" value="0.5,0.5,1"/>
+    </add>
+    <normalmap name="relief" type="vector3">
+      <input name="in" type="vector3" nodename="encoded"/>
+      <input name="scale" type="float" nodename="granularity"/>
+    </normalmap>
+    <output name="color" type="color3" nodename="surface"/>
+    <output name="roughness" type="float" nodename="matte"/>
+    <output name="normal" type="vector3" nodename="relief"/>
+  </nodegraph>
+  <open_pbr_surface name="SR_Salt" type="surfaceshader">
+    <input name="base_color" type="color3" nodegraph="NG_Salt" output="color"/>
+    <input name="specular_roughness" type="float" nodegraph="NG_Salt" output="roughness"/>
+    <input name="geometry_normal" type="vector3" nodegraph="NG_Salt" output="normal"/>
+  </open_pbr_surface>
+  <surfacematerial name="Salt" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="SR_Salt"/>
+  </surfacematerial>
+  </materialx>`
+  return load.materialX({ source })
 }
 
 function finishes(T, rng) {
   const mat = (name, color, metalness = 0.5, roughness = 0.46, props = {}) =>
     new T.MeshStandardMaterial({ name, color, metalness, roughness, side: T.DoubleSide, vertexColors: true, ...props })
-  function coat(name, size, kind) {
-    const lake = kind === 'salt',
-      foot = kind === 'foot',
+  function map(bytes, srgb = false) {
+    const size = sqrt(bytes.length / 4)
+    const t = new T.DataTexture(new Uint8Array(bytes.buffer), size, size)
+    if (srgb) t.colorSpace = T.SRGBColorSpace
+    t.wrapS = t.wrapT = T.RepeatWrapping
+    t.needsUpdate = true
+    return t
+  }
+  // Shaft scoring follows the stroke. A separate fine, helical mould
+  // impression runs around the flexible sleeve.
+  function tooling(name, color, metal, rough, finish) {
+    const n = 512,
+      orm = new Uint8ClampedArray(n * n * 4),
+      normals = orm.slice()
+    for (let i = 0; i < n * n; i++) {
+      const u = (i % n) / n,
+        v = floor(i / n) / n
+      const mottling = noise(16 * u, 16 * v, 16) - 0.5,
+        grain = noise(512 * u, 512 * v, 512) - 0.5
+      let dx = grain * 0.08,
+        dy = 0.07 * (noise(256 * u, 256 * v, 256) - 0.5),
+        k = 0.19 * mottling + 0.19 * grain
+      if (finish === 'shaft') {
+        const score = noise(256 * u, v * 4, 256, 4) - 0.5
+        dx = 0.021 * score + 0.006 * grain
+        dy *= 0.09
+        k = 0.104 * score + 0.039 * grain + 0.041 * mottling + 0.079 * clamp((noise(64 * u, v * 2, 64, 2) - 0.82) * 9)
+      } else if (finish === 'sleeve') {
+        const braid = sin(tau * (95 * u + v * 6) + mottling)
+        k += 0.058 * braid
+        dx += 0.103 * braid
+      }
+      orm.set([255, 255 * (rough + k), 255, 255], i * 4)
+      normals.set([128 + 127 * dx, 128 + 127 * dy, 255, 255], i * 4)
+    }
+    return mat(name, color, metal, 1, { normalMap: map(normals), roughnessMap: map(orm) })
+  }
+  function coat(name, size, kind, enamel = [202, 85, 39]) {
+    const foot = kind === 'foot',
       steel = kind === 'iron'
     const color = new Uint8ClampedArray(size * size * 4),
       orm = color.slice(),
@@ -92,46 +256,33 @@ function finishes(T, rng) {
           grain = rng()
         const wear = cloud * 0.188 + scale * 0.31 + pit * 0.27 + noise(u * 512, v * 512, 512) * 0.17 + grain * 0.062
         let r, g, b, h, metal, rough
-        if (lake) {
-          const [d, a] = salt(u, v)
-          const ridge = clamp(1 - abs(d - 0.054) * 13),
-            fissure = clamp(1 - d * 24)
-          const base = (1 + 0.124 * a + 0.37 * (wear - 0.5) + 0.15 * ridge) * (1 - 0.89 * fissure)
-          r = 226 * base
-          g = 198 * base
-          b = 175 * base
-          h = 2 * wear + grain * 0.32 + ridge * 0.6 - 1.8 * fissure
-          metal = 0
-          rough = 0.77 + 0.22 * pit
-        } else {
-          const edge = min(u, v, 1 - u, 1 - v)
-          const seam = clamp(1 - edge * 19),
-            scar = clamp(1 - edge * 135)
-          const flow =
-            noise(u * 128 + cloud * 0.45, v * 3, 128, 4) * 0.53 +
-            noise(u * 512, v * 8, 512, 8) * 0.22 +
-            noise(u * 32, v * 2, 32, 2) * 0.25
-          const oil = clamp((flow - 0.57) * 5.6) * clamp(1.4 * v + seam * 0.9 - 0.25)
-          const chip = wear + 0.174 * seam + 0.235 * scar + 0.11 * oil
-          const bare = steel ? 1 : clamp((chip - 0.605) * 110),
-            rust = clamp((chip - 0.567) * 38)
-          const k = 0.74 + 0.42 * cloud + 0.21 * pit - 0.46 * oil,
-            iron = 42 + 64 * pit + grain * 25 + 82 * scar
-          r = mix(mix(202, 113, rust) * k, iron, bare)
-          g = mix(mix(85, 48, rust) * k, iron * 0.88, bare)
-          b = mix(mix(39, 18, rust) * k, iron * 0.8, bare)
-          metal = mix(0.07, 0.59, bare)
-          rough = 0.48 + 0.16 * scale + 0.24 * rust - 0.23 * oil - 0.14 * bare
-          h = wear * 0.95 + grain * 0.085 - 0.33 * bare - 0.08 * rust - 0.13 * oil
-          if (foot) {
-            const crust = clamp((0.24 - v + 0.57 * (wear - 0.5)) * 21)
-            r = mix(r, 235 * k, crust)
-            g = mix(g, 209 * k, crust)
-            b = mix(b, 186 * k, crust)
-            metal *= 1 - crust
-            rough += 0.37 * crust
-            h += crust * (0.3 + pit * 0.7 + grain * 0.6)
-          }
+        const edge = min(u, v, 1 - u, 1 - v)
+        const seam = clamp(1 - edge * 19),
+          scar = clamp(1 - edge * 135)
+        const flow =
+          noise(u * 128 + cloud * 0.45, v * 3, 128, 4) * 0.53 +
+          noise(u * 512, v * 8, 512, 8) * 0.22 +
+          noise(u * 32, v * 2, 32, 2) * 0.25
+        const oil = clamp((flow - 0.57) * 5.6) * clamp(1.4 * v + seam * 0.9 - 0.25)
+        const chip = wear + 0.195 * seam + 0.22 * scar + 0.082 * oil
+        const bare = steel ? 1 : clamp((chip - 0.605) * 110),
+          rust = clamp((chip - 0.567) * 38)
+        const patina = 0.71 + 0.36 * cloud + 0.23 * pit - 0.45 * oil,
+          iron = 47 + 33 * pit + grain * 36 + 73 * scar + 18 * cloud - 24 * oil
+        r = mix(mix(enamel[0], 113, rust) * patina, iron, bare)
+        g = mix(mix(enamel[1], 48, rust) * patina, iron * 0.88, bare)
+        b = mix(mix(enamel[2], 18, rust) * patina, iron * 0.8, bare)
+        metal = mix(0.07, 0.59, bare)
+        rough = 0.48 + 0.16 * scale + 0.24 * rust - 0.23 * oil - 0.14 * bare
+        h = wear * 0.69 + grain * 0.071 - 0.29 * bare - 0.08 * rust - 0.13 * oil
+        if (foot) {
+          const crust = clamp((0.206 - v + 0.68 * (wear - 0.5)) * 21)
+          r = mix(r, 235 * patina, crust)
+          g = mix(g, 209 * patina, crust)
+          b = mix(b, 186 * patina, crust)
+          metal *= 1 - crust
+          rough += 0.37 * crust
+          h += crust * (0.3 + pit * 0.7 + grain * 0.6)
         }
         height[k] = h
         color.set([r, g, b, 255], p)
@@ -143,13 +294,6 @@ function finishes(T, rng) {
       const f = 127 / hypot(dx, dy, 1)
       normal.set([128 + f * dx, 128 + f * dy, 128 + f, 255], i * 4)
     }
-    function map(bytes, srgb = false) {
-      const t = new T.DataTexture(new Uint8Array(bytes.buffer), size, size)
-      if (srgb) t.colorSpace = T.SRGBColorSpace
-      t.wrapS = t.wrapT = T.RepeatWrapping
-      t.needsUpdate = true
-      return t
-    }
     const packed = map(orm)
     return mat(name, 0xffffff, 1, 1, {
       map: map(color, true),
@@ -158,16 +302,35 @@ function finishes(T, rng) {
       normalMap: map(normal),
     })
   }
+  function sandstone() {
+    const n = 512,
+      bytes = new Uint8ClampedArray(n * n * 4)
+    for (let i = 0; i < n * n; i++) {
+      const u = (i % n) / n,
+        v = floor(i / n) / n
+      const z = v + noise(4 * u, v * 4, 4) * 0.017 + noise(u * 32, v * 32, 32) * 0.003
+      const strata = noise(4 * u, z * 64, 4, 64),
+        fins = noise(64 * u, z * 8, 64, 8)
+      const vein = noise(8 * u, z * 256, 8, 256)
+      const grit = noise(256 * u, z * 256, 256)
+      const k = 0.62 + 0.14 * strata + 0.129 * fins + 0.11 * vein + 0.14 * grit
+      bytes.set([185 * k, 111 * k + 17 * strata, 97 * k + 13 * strata, 255], i * 4)
+    }
+    return mat('Bedded sandstone', 0xffffff, 0, 0.94, { map: map(bytes, true) })
+  }
   return {
+    cliff: sandstone(),
     red: coat('Oxide enamel', 768, 'red'),
     boot: coat('Salt line', 512, 'foot'),
-    iron: coat('Mill scale', 512, 'iron'),
-    lake: coat('Halite', 1024, 'salt'),
+    iron: coat('Mill scale', 1024, 'iron'),
+    chalk: coat('Chalk enamel', 512, 'truck', [216, 207, 186]),
+    lake: mat('Halite', 0xf2d6bc, 0, 0.76),
     dark: mat('Gunmetal', 0x413937, 0.72),
     black: mat('Rubber', 0x211f20, 0.07, 0.69),
     brass: mat('Safety yellow', 0xffae19, 0.42, 0.32),
-    steel: mat('Galvanized', 0xbfb7a8, 0.84, 0.32),
-    chrome: mat('Ram', 0xe2e7ed, 0.96, 0.145),
+    steel: tooling('Galvanized', 0xbfb7a8, 0.84, 0.34, 'zinc'),
+    chrome: tooling('Ram', 0xe2e7ed, 0.96, 0.155, 'shaft'),
+    hose: tooling('Pressure sleeve', 0x292420, 0.11, 0.5, 'sleeve'),
     white: mat('Bone', 0xe7e0d7, 0.28),
     blue: mat('Scrap', 0x496071, 0.6),
     rock: mat('Sandstone', 0xb77560, 0.02, 0.97),
@@ -197,6 +360,37 @@ function workshop(T, rng) {
     batches.set(g, new Map())
     return g
   }
+  // Fit a square patch to the physical face. Narrow returns crop the coating
+  // instead of squeezing the whole sheet onto the thickness of the metal.
+  function patch(u, v, w, h) {
+    const span = min(3.6, max(0.54, w, h))
+    return [0.5 + ((u - 0.5) * w) / span, 0.5 + ((v - 0.5) * h) / span]
+  }
+  function metalUV(geometry, scale) {
+    const { uv, normal } = geometry.attributes
+    const [w, h, d] = scale
+    if (geometry === cube)
+      return (_, i) => patch(uv.getX(i), uv.getY(i), abs(normal.getX(i)) > 0.5 ? d : w, abs(normal.getY(i)) > 0.5 ? d : h)
+    if (geometry.type === 'CylinderGeometry') {
+      const taper = geometry.parameters.radiusTop
+      const circumference = PI * w * (1 + taper)
+      const turns = max(1, Math.round(circumference / min(2.7, max(1.1, h))))
+      const span = circumference / turns
+      const rows = h / span
+      return (_, i) => {
+        const u = uv.getX(i),
+          v = uv.getY(i)
+        if (abs(normal.getY(i)) > 0.9) return patch(u, v, 2 * w, 2 * w)
+        return [u * turns, rows > 0.74 && rows < 1.4 ? v : 0.5 + (v - 0.5) * rows]
+      }
+    }
+    if (geometry.type === 'TubeGeometry' || geometry.type === 'TorusGeometry') {
+      const params = geometry.parameters
+      const length = params.path ? params.path.getLength() : tau * params.radius
+      const width = tau * (params.tube ?? params.radius)
+      return (_, i) => patch(uv.getX(i), uv.getY(i), length, width)
+    }
+  }
   function add(parent, m, g, p, q, scale, tint = 0.76 + 0.32 * rng(), uv = null) {
     const batch = batches.get(parent)
     if (!batch.has(m)) batch.set(m, { positions: [], normals: [], uvs: [], colors: [], indices: [] })
@@ -207,9 +401,10 @@ function workshop(T, rng) {
       nm = new T.Matrix3().getNormalMatrix(matrix),
       v = new T.Vector3()
     const flip = rng() > 0.5 && !uv
+    if (!uv && (m.map || m.normalMap)) uv = metalUV(g, scale)
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i)
-      const [u, w] = uv ? uv(v) : [tex.getX(i), tex.getY(i)]
+      const [u, w] = uv ? uv(v, i) : [tex.getX(i), tex.getY(i)]
       v.applyMatrix4(matrix)
       positions.push(v.x, v.y, v.z)
       v.fromBufferAttribute(normal, i).applyNormalMatrix(nm)
@@ -294,10 +489,17 @@ function workshop(T, rng) {
     const geom = new T.ExtrudeGeometry(s, { depth: d, bevelSegments: 1, bevelThickness: bevel, bevelSize: bevel })
     geom.computeBoundingBox()
     const { min: a, max: b } = geom.boundingBox
-    add(g, m, geom, [0, 0, z - d / 2], rot(), [1, 1, 1], undefined, (v) => [
-      (v.x - a.x) / (b.x - a.x),
-      (v.y - a.y) / (b.y - a.y),
-    ])
+    const normals = geom.attributes.normal
+    const size = b.clone().sub(a)
+    add(g, m, geom, [0, 0, z - d / 2], rot(), [1, 1, 1], undefined, (v, i) => {
+      // Side walls and bevels need their own plane. The caps retain X/Y.
+      const nx = abs(normals.getX(i)),
+        ny = abs(normals.getY(i)),
+        nz = abs(normals.getZ(i))
+      const u = nx > max(ny, nz) ? 'z' : 'x',
+        w = ny > nz && ny >= nx ? 'z' : 'y'
+      return patch((v[u] - a[u]) / size[u], (v[w] - a[w]) / size[w], size[u], size[w])
+    })
   }
   return { group, box, pane, link, beam, drum, pin, ring, pipe, plate, build, add, rot }
 }
@@ -445,7 +647,7 @@ function runningGear(W, M, scene, s, f, index) {
       const X = side * (1.12 + 0.27 * i)
       pipe(
         barrel,
-        M.black,
+        M.hose,
         [
           [X, -1.1, 1.14],
           [X, -1.65, 1.33],
@@ -468,7 +670,7 @@ function runningGear(W, M, scene, s, f, index) {
       Z = f * 1.38
     pipe(
       hose,
-      M.black,
+      M.hose,
       [
         [s * 0.95, 0.92, Z * 0.52],
         [X, 1.48, Z],
@@ -479,6 +681,19 @@ function runningGear(W, M, scene, s, f, index) {
       ],
       0.112
     )
+    for (const [a, b] of [
+      [
+        [s * 0.77, 0.88, Z * 0.55],
+        [s * 1.02, 1.09, Z * 0.68],
+      ],
+      [
+        [X * 0.81, 7.81, Z * 0.9],
+        [X * 0.76, 8.04, Z * 0.79],
+      ],
+    ]) {
+      link(hose, M.iron, a, b, 0.182, 8)
+      link(hose, M.steel, a, [a[0] * 0.8 + b[0] * 0.2, a[1] * 0.8 + b[1] * 0.2, a[2] * 0.8 + b[2] * 0.2], 0.192, 12)
+    }
     for (const h of [1.56, 1.83, 2.03, 4.4, 4.62, 6.78, 7.18]) {
       drum(
         hose,
@@ -577,7 +792,7 @@ function sky(T, scene) {
     for (let i = 0; i < 256; i++) {
       const y = sin(PI * (j / 128 - 0.5)),
         t = Math.exp(-max(y, 0) * 4)
-      pixels.set([0.038 + 0.68 * t, 0.337 + 0.71 * t, 0.507 + 0.58 * t, 1], (j * 256 + i) * 4)
+      pixels.set([0.028 + 0.67 * t, 0.349 + 0.74 * t, 0.54 + 0.59 * t, 1], (j * 256 + i) * 4)
     }
   const env = new T.DataTexture(pixels, 256, 128, T.RGBAFormat, T.FloatType)
   env.mapping = T.EquirectangularReflectionMapping
@@ -601,17 +816,28 @@ function sky(T, scene) {
       heightFalloff: 0.34,
       noise: { size: [24, 4, 14], coverage: 0.44, softness: 0.32, warp: 0.31, octaves: 3 },
     },
+    {
+      bounds: { min: [48, -3, -120], max: [247, 14, 70] },
+      density: 0,
+      color: [1, 0.736, 0.55],
+      anisotropy: 0.14,
+      baseHeight: 0,
+      heightFalloff: 0.48,
+      edgeFade: 0.13,
+      noise: { size: [34, 5.5, 22], coverage: 0.61, softness: 0.35, warp: 0.36, octaves: 3 },
+    },
   ]
   const sun = new T.DirectionalLight(new T.Color(1, 0.742, 0.599), 8.91)
   sun.name = 'Sun'
   scene.add(sun)
 }
 const rigs = new WeakMap()
-export function setup({ THREE: T, rng }) {
+export async function setup({ THREE: T, rng, load }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(52, 16 / 9, 0.05, 1500)
   const W = workshop(T, rng),
     M = finishes(T, rng)
+  M.lake.userData.mutracerMaterialX = await halite(load)
   sky(T, scene)
   terrain(T, W, M, scene, rng)
   const body = W.group(scene, 'Recovery works')
@@ -643,8 +869,9 @@ export function frame({ scene, camera, t, state }) {
   camera.updateProjectionMatrix()
   const sun = scene.getObjectByName('Sun')
   sun.position.set(-0.99, Math.tan((state.sun * PI) / 180), 0.125)
-  const [haze, wind] = scene.userData.mutracerVolumes
+  const [haze, wind, plume] = scene.userData.mutracerVolumes
   haze.density = 0.00168 * state.dust
+  plume.density = 0.024 * state.dust
   wind.density = 0.058 * state.dust
   rigs.get(scene)(t, state)
 }
@@ -859,11 +1086,12 @@ function refinery(W, M, g, rng) {
       i % 2 ? M.iron : M.steel,
       [
         [x - 2, 18.84, z],
-        [x - 2, h - 0.36, z],
-        [x - 1.93, h, z],
-        [x - 1.6, h + 0.14, z],
-        [x + 1, h + 0.14, z],
-        [x + 1.41, h, z],
+        [x - 2, h - 0.58, z],
+        [x - 1.8, h - 0.08, z],
+        [x - 1.26, h + 0.14, z],
+        [x + 0.79, h + 0.14, z],
+        [x + 1.31, h - 0.07, z],
+        [x + 1.54, h - 0.55, z],
         [x + 1.54, 18.82, z],
       ],
       0.24,
@@ -944,14 +1172,14 @@ function refinery(W, M, g, rng) {
   }
   for (const x of [-1.76, 1.3, 4.35, 10.55]) {
     const h = x > 8 ? 7 : 5.8
-    drum(g, M.iron, x - 1.01, 19 + h / 2, 6.14, 0.146, h)
+    drum(g, M.iron, x - 1.01, 19 + (h - 0.32) / 2, 6.14, 0.146, h - 0.32)
     for (let j = 0; j < 7; j++) drum(g, M.steel, x - 1.01, 19 + (j * h) / 7, 6.14, 0.195, 0.097, 12)
     pipe(
       g,
       M.iron,
       [
-        [x - 1, 19 + h, 6.14],
-        [x - 0.88, 19.16 + h, 6.07],
+        [x - 1.01, 18.68 + h, 6.14],
+        [x - 0.82, 19.1 + h, 5.97],
         [x - 0.37, 19.16 + h, 5.56],
       ],
       0.153
@@ -1026,71 +1254,286 @@ function bridge(W, M, g, catwalk) {
   }
 }
 
+// Clip to the half-plane on the seed's side of each perpendicular bisector.
+function saltCell(seed, neighbours, bounds) {
+  let polygon = bounds
+  const [x, z] = seed
+  for (const [u, v] of neighbours) {
+    if (x === u && z === v) continue
+    const dx = u - x,
+      dz = v - z
+    const distance = ([a, b]) => (a - (u + x) / 2) * dx + (b - (v + z) / 2) * dz
+    const clipped = []
+    let p = polygon.at(-1),
+      d = distance(p)
+    for (const q of polygon) {
+      const e = distance(q)
+      if (d < 0 !== e < 0) {
+        const t = d / (d - e)
+        clipped.push([mix(p[0], q[0], t), mix(p[1], q[1], t)])
+      }
+      if (e < 0) clipped.push(q)
+      p = q
+      d = e
+    }
+    polygon = clipped
+  }
+  return polygon
+}
+
+function saltLake(T, parent, material) {
+  const xyz = [],
+    uv = [],
+    profile = [],
+    indices = []
+  const vertex = (x, y, z, gap) => {
+    uv.push(x, z)
+    profile.push(gap, 0)
+    xyz.push(x, y, z)
+    return xyz.length / 3 - 1
+  }
+  const pitch = 1.21,
+    nx = 45,
+    nz = 42
+  const left = -29,
+    right = left + nx * pitch,
+    back = -18,
+    front = back + nz * pitch
+  const rectangle = (l, r, b, f) => [
+    [l, b],
+    [l, f],
+    [r, f],
+    [r, b],
+  ]
+  const bounds = rectangle(left, right, back, front)
+  // Leave the full depth of the grooves open below lake level.
+  for (const corners of [
+    rectangle(-550, left, -550, 550),
+    rectangle(right, 550, -550, 550),
+    rectangle(left, right, -550, back),
+    rectangle(left, right, front, 550),
+  ]) {
+    const [a, b, c, d] = corners.map(([x, z]) => vertex(x, 0, z, 1))
+    indices.push(a, b, c, a, c, d)
+  }
+  const seeds = Array.from({ length: nx }, (_, i) =>
+    Array.from({ length: nz }, (_, j) => [
+      left + (i + 0.12 + 0.76 * noise(i - 36, j)) * pitch,
+      back + (j + 0.12 + 0.76 * noise(j + 41, i - 5)) * pitch,
+    ])
+  )
+  const fade = (x, z) => smooth(clamp(min(x - left, right - x, z - back, front - z) / 3))
+  const pan = (x, z) => 0.003 + 0.012 * (noise(x * 2, z * 2) - 0.5) + 0.008 * (noise(x * 9, z * 9) - 0.5)
+  const warp = (x, z) =>
+    0.136 * (noise(x * 1.35, z * 1.35) - 0.5) + 0.026 * (noise(x * 7, z * 7) - 0.5) + 0.006 * (noise(x * 26, z * 26) - 0.5)
+  const ranges = [],
+    lips = []
+  const trough = [0, -0.036]
+  const nearSection = [
+    trough,
+    [0.023, -0.028],
+    [0.046, 0.012],
+    [0.062, 0.031],
+    [0.098, 0.022],
+    [0.18, 0.008],
+    [0.35, 0.002],
+    [0.59, 0],
+    [0.79, 0],
+  ]
+  const farSection = [trough, [0.042, 0.008], [0.068, 0.028], [0.15, 0.011], [0.38, 0]]
+  const lower = new T.Vector3(),
+    upper = lower.clone()
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < nz; j++) {
+      const seed = seeds[i][j],
+        [cx, cz] = seed
+      const neighbours = seeds.slice(max(i - 2, 0), i + 3).flatMap((row) => row.slice(max(j - 2, 0), j + 3))
+      const polygon = saltCell(seed, neighbours, bounds)
+      const start = indices.length
+      const center = vertex(cx, pan(cx, cz) * fade(cx, cz), cz, 1)
+      // Each strip runs from the shared trough up the wall and over the broken
+      // lip. Adjacent cells sample their common edge at exactly the same rate.
+      const close = hypot(cx + 15, cz - 20) < 10
+      const section = close ? nearSection : farSection
+      const stride = section.length
+      for (let k = 0; k < polygon.length; k++) {
+        const [x0, z0] = polygon[k],
+          [x1, z1] = polygon[(k + 1) % polygon.length]
+        const range = hypot((x0 + x1) / 2 + 15, (z0 + z1) / 2 - 20)
+        const step = 0.012 + 0.034 * smooth(clamp((range - 1.8) / 3)) + 0.29 * smooth(clamp((range - 4) / 10))
+        const count = Math.ceil(hypot(x1 - x0, z1 - z0) / step)
+        for (let h = 0; h < count; h++) {
+          const x = mix(x0, x1, h / count),
+            z = mix(z0, z1, h / count)
+          const weight = fade(x, z)
+          const u = x + weight * warp(x, z),
+            v = z + weight * warp(z + 31, x - 9)
+          const width = 0.51 + 0.98 * noise(x * 3, z * 3) + 0.52 * (noise(u * 15 + cx, v * 15 + cz) - 0.5)
+          const heave =
+            0.21 +
+            1.17 * noise(u * 1.6 + cx, v * 1.6 + cz) +
+            0.8 * (noise(u * 15, v * 15) - 0.5) +
+            0.32 * (noise(u * 36, v * 36) - 0.5)
+          if (range < 6 && noise(u * 4, v * 4) + noise(u * 33, v * 33) > 1.18) {
+            lips.push([mix(u, cx, 0.07 * width), mix(v, cz, 0.07 * width)])
+          }
+          for (const [t, rise] of section) {
+            const r = t * mix(width, 1, smooth(clamp(t * 3)))
+            const a = mix(u, cx, r),
+              b = mix(v, cz, r)
+            const level = fade(a, b)
+            const y = pan(a, b) + rise * (rise < 0 ? 1 : heave) + 0.008 * (noise(a * 31, b * 31) - 0.5)
+            vertex(a, y * level, b, mix(1, t, level))
+          }
+        }
+      }
+      const end = xyz.length / 3
+      for (let a = center + 1; a < end; a += stride) {
+        const b = a + stride === end ? center + 1 : a + stride
+        for (let n = 0; n < stride - 1; n++) indices.push(a + n, b + n, b + n + 1, a + n, b + n + 1, a + n + 1)
+        indices.push(a + stride - 1, b + stride - 1, center)
+      }
+      lower.set(Infinity, Infinity, Infinity)
+      upper.set(-Infinity, -Infinity, -Infinity)
+      const point = new T.Vector3()
+      for (let k = center + 1; k < end; k += stride) {
+        point.fromArray(xyz, 3 * k)
+        lower.min(point)
+        upper.max(point)
+      }
+      ranges.push([start, indices.length, lower.x, upper.x, lower.z, upper.z])
+    }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('uv1', new T.Float32BufferAttribute(profile, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const mesh = new T.Mesh(geometry, material)
+  mesh.name = 'Fractured salt crust'
+  parent.add(mesh)
+
+  // Set each loose crystal on the tessellated surface, including the lips.
+  const ray = new T.Ray(new T.Vector3(), new T.Vector3(0, -1, 0))
+  const p = new T.Vector3(),
+    q = p.clone(),
+    r = p.clone(),
+    hit = p.clone()
+  const crust = (x, z) => {
+    ray.origin.set(x, 1, z)
+    const i = floor((x - left) / pitch),
+      j = floor((z - back) / pitch)
+    for (let a = max(0, i - 2); a <= min(nx - 1, i + 2); a++)
+      for (let b = max(0, j - 2); b <= min(nz - 1, j + 2); b++) {
+        const [start, end, x0, x1, z0, z1] = ranges[a * nz + b]
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue
+        for (let k = start; k < end; k += 3) {
+          p.fromArray(xyz, 3 * indices[k])
+          q.fromArray(xyz, 3 * indices[k + 1])
+          r.fromArray(xyz, 3 * indices[k + 2])
+          if (ray.intersectTriangle(p, q, r, false, hit)) return hit.y
+        }
+      }
+    return 0
+  }
+  return { crust, lips }
+}
+
 function terrain(T, W, M, scene, rng) {
   const g = W.group(scene, 'Pale basin'),
     { link, box, pipe, beam } = W
-  function flat(w, d, x, z, n, m) {
-    const plane = new T.PlaneGeometry(w, d, n, m)
-    plane.rotateX(-PI / 2)
-    plane.translate(x, 0, z)
-    const a = plane.attributes.position
-    if (n > 1)
-      for (let i = 0; i < a.count; i++) {
-        const X = a.getX(i),
-          Z = a.getZ(i)
-        const [gap, v] = salt(X / 20, Z / 20)
-        const fade = clamp(min(w / 2 - abs(X - x), d / 2 - abs(Z - z)) * 0.75)
-        a.setY(
-          i,
-          fade * (0.009 * clamp(1 - abs(gap - 0.06) * 14) + 0.014 * v + 0.004 * rng() - 0.062 * clamp(1 - gap * 21)) -
-            0.037 * (1 - fade)
-        )
-      }
-    plane.computeVertexNormals()
-    W.add(g, M.lake, plane, [0, n > 1 ? 0 : -0.033, 0], W.rot(), [1, 1, 1], 1, (p) => [p.x / 20, p.z / 20])
-  }
-  flat(1100, 1100, 0, 0, 1, 1)
-  flat(26, 16, -12, 17, 384, 236)
-  const pebble = new T.DodecahedronGeometry(1)
-  for (let i = 0; i < 1600; i++) {
-    const x = -25 + rng() * 27,
-      z = 9 + 16 * rng(),
-      r = 0.009 + 0.049 * rng() ** 3
+  const { crust, lips } = saltLake(T, g, M.lake)
+  const pebble = new T.IcosahedronGeometry(1, 1),
+    flake = new T.IcosahedronGeometry(1, 0)
+  for (let i = 0; i < 900; i++) {
+    const u = rng(),
+      v = rng()
+    const clustered = i % 3 === 0
+    const [x, z] = clustered ? lips[floor(u * lips.length)] : [-25 + u * 26, 9 + v * 16]
+    const r = 0.006 + (clustered ? 0.015 : 0.033) * rng() ** 4
     W.add(
       g,
-      i % 5 ? M.white : M.rock,
+      i % 6 ? M.white : M.rock,
       pebble,
-      [x, 0.017, z],
-      W.rot(rng(), rng()),
-      [r, r * 0.51, r * 0.76],
-      0.5 + 0.55 * rng()
+      [x, crust(x, z) - 0.002, z],
+      W.rot(0.25 * rng(), 6 * rng()),
+      [r, r * 0.42, r * (0.42 + 0.54 * rng())],
+      0.48 + 0.48 * rng()
     )
-  }
-  // Scarp and talus rings. Erosion cuts vertical channels into the cap rock.
-  for (let layer = 0; layer < 2; layer++) {
-    const ridge = new T.PlaneGeometry(1, 1, 820, 29),
-      a = ridge.attributes.position
-    for (let i = 0; i < a.count; i++) {
-      const u = (i % 821) / 820,
-        t = floor(i / 821) / 29,
-        theta = u * tau
-      const j = layer * 10
-      const r =
-        131 + layer * 116 + t * 86 + noise(44 * u, 2 * t + j) * 17 + noise(190 * u, 5 * t + j) * 7 + noise(560 * u, t + j) * 3
-      const cut = noise(370 * u, t * 3 + j) + 0.5 * noise(730 * u, 10 * t + j)
-      const plateau = clamp((noise(17 * u, j) + 0.21 * noise(54 * u, j) - 0.29) * 1.67)
-      const shape = clamp(0.085 + abs(sin(theta - 0.56)) * 1.83)
-      const h = (0.26 + 0.74 * plateau) * (layer ? 41 : 22) * shape
-      const y =
-        (t * 0.57 + 0.49 * smooth(clamp((t - 0.53) * 8 + cut * 0.48)) + 0.095 * sin(13 * t + cut)) * h +
-        cut * 2.64 +
-        noise(150 * u, t * 11 + j) -
-        3.5
-      a.setXYZ(i, sin(theta) * r, y, -cos(theta) * r)
+    if (!clustered) continue
+    for (let j = 0; j < 9; j++) {
+      const X = x + 0.078 * (rng() - rng()),
+        Z = z + 0.068 * (rng() - rng()),
+        w = 0.003 + 0.011 * rng() ** 2
+      W.add(
+        g,
+        M.white,
+        flake,
+        [X, crust(X, Z), Z],
+        W.rot(0.64 * rng(), 6 * rng()),
+        [w, 0.42 * w, 0.69 * w],
+        0.49 + 0.63 * rng()
+      )
     }
-    const rock = ridge.toNonIndexed()
-    rock.computeVertexNormals()
-    W.add(g, M.rock, rock, [0, 0, 0], W.rot(), [1, 1, 1], layer ? 0.72 : 0.93)
+  }
+  // Closed indexed rings share their normals across the full escarpment.
+  // Sample periodic noise at the seam and use a monotone radial profile so
+  // neighbouring strata cannot fold through one another.
+  for (let layer = 0; layer < 2; layer++) {
+    const columns = layer ? 1536 : 2048,
+      rows = layer ? 36 : 52
+    const ridge = new T.PlaneGeometry(1, 1, columns, rows)
+    const { position, uv } = ridge.attributes
+    const baseRadius = 132 + layer * 111
+    for (let i = 0; i < columns; i++) {
+      const u = i / columns,
+        theta = u * tau,
+        seed = layer * 17
+      const sample = (frequency, v) => noise(u * frequency, v + seed, frequency)
+      const mesas = smooth(clamp(1.55 * (sample(16, 0) - 0.19) + 0.69 * (sample(64, 1) - 0.5)))
+      const wash = smooth(clamp((sample(128, 4) - 0.26) * 1.88))
+      const face = sample(32, 5) * 0.21
+      const horizon = clamp(0.09 + abs(sin(theta - 0.54)) * 1.9)
+      const height = (0.14 + 0.86 * mesas) * (0.73 + 0.27 * wash) * (layer ? 38 : 25) * horizon
+      const toe = baseRadius + sample(32, 2) * 18 + sample(128, 1) * 7
+      for (let j = 0; j <= rows; j++) {
+        const t = j / rows,
+          index = j * (columns + 1) + i
+        const cut = abs(sample(256, t * 1.6) - 0.51) + 0.52 * abs(sample(512, t * 3.5) - 0.53) + 0.23 * sample(1024, t * 9)
+        const terrace = smooth(clamp((t - 0.26 - face) * 5.7 + 0.3 * cut))
+        const cap = smooth(clamp((t - 0.63 - 0.55 * face) * 9.2 + 0.48 * cut))
+        const r = toe + 72 * t - 4 * terrace - 1.5 * cap
+        const relief = 0.09 * sample(64, t * 2) + 0.24 * cut + 0.036 * sample(128, t * 7) + 0.018 * sample(512, t * 19)
+        const y = height * (0.32 * t + 0.34 * terrace + 0.24 * cap + relief * min(1, t * 4)) - 2.35
+        position.setXYZ(index, sin(theta) * r, y, -cos(theta) * r)
+        const bedding = 4.1 * t + 0.09 * sample(16, 1) + 0.042 * sample(128, t)
+        uv.setXY(index, u * (layer ? 86 : 52), bedding)
+      }
+    }
+    const stride = columns + 1
+    for (let j = 0; j <= rows; j++) {
+      const i = j * stride
+      position.setXYZ(i + columns, position.getX(i), position.getY(i), position.getZ(i))
+      uv.setXY(i + columns, layer ? 86 : 52, uv.getY(i))
+    }
+    // PlaneGeometry runs down the rows; here the rows run outwards.
+    const indices = ridge.index.array
+    for (let i = 0; i < indices.length; i += 3) {
+      const k = indices[i + 1]
+      indices[i + 1] = indices[i + 2]
+      indices[i + 2] = k
+    }
+    ridge.computeVertexNormals()
+    const normal = ridge.attributes.normal,
+      seam = new T.Vector3(),
+      other = new T.Vector3()
+    for (let j = 0; j <= rows; j++) {
+      const i = j * stride,
+        k = i + columns
+      seam.fromBufferAttribute(normal, i).add(other.fromBufferAttribute(normal, k)).normalize()
+      for (const a of [i, k]) normal.setXYZ(a, seam.x, seam.y, seam.z)
+    }
+    W.add(g, M.cliff, ridge, [0, 0, 0], W.rot(), [1, 1, 1], layer ? 0.87 : 1)
   }
   // Transmission corridor, receding diagonally across the basin.
   const station = (i) => [102 - i * 1.5, 0, -15 - i * 39]
@@ -1208,14 +1651,16 @@ function pickup(W, M, scene) {
   const g = group(scene, 'Field truck', -4.2, 0, 1.34)
   g.rotation.y = 0.24
   box(g, M.dark, 0, 0.55, 0, 4.67, 0.24, 1.71)
-  box(g, M.white, 0, 0.87, 0, 5.21, 0.45, 1.9)
-  box(g, M.white, 1.83, 1.16, 0, 1.46, 0.3, 1.88)
+  box(g, M.chalk, 0, 0.87, 0, 5.21, 0.45, 1.9)
+  box(g, M.chalk, 1.83, 1.16, 0, 1.46, 0.3, 1.88)
   box(g, M.dark, -1.47, 1.12, 0, 1.97, 0.08, 1.79)
-  box(g, M.white, -2.57, 1.25, 0, 0.07, 0.36, 1.78)
+  box(g, M.chalk, -2.57, 1.25, 0, 0.07, 0.36, 1.78)
   box(g, M.dark, -2.62, 1.19, 0, 0.042, 0.086, 0.43)
   box(g, M.iron, -2.699, 0.712, 0, 0.06, 0.21, 0.46)
   for (const k of signs) {
     const z = k * 0.958
+    box(g, M.dark, -0.38, 1.11, z, 0.022, 0.47, 0.052)
+    box(g, M.dark, 1.08, 1.13, z, 0.029, 0.41, 0.052)
     box(g, M.iron, 0, 0.74, z, 4.98, 0.087, 0.043)
     box(g, M.iron, 0.24, 1.28, z, 1.59, 0.044, 0.036)
     box(g, M.dark, 0.27, 1.58, z, 0.058, 0.68, 0.054)
@@ -1224,18 +1669,19 @@ function pickup(W, M, scene) {
       box(g, M.dark, x, 0.866, z, 0.84, 0.1, 0.104)
       for (const s of signs) box(g, M.iron, x + s * 0.46, 0.734, z, 0.09, 0.38, 0.115, 0, 0, -s * 0.53)
     }
+    box(g, M.iron, -1.49, 1.452, z, 2.19, 0.067, 0.111)
     for (let j = 0; j < 8; j++) box(g, M.dark, -2.28 + j * 0.23, 1.35, z, 0.047, 0.203, 0.029)
   }
-  box(g, M.white, 0.26, 1.945, 0, 1.61, 0.108, 1.94)
+  box(g, M.chalk, 0.26, 1.945, 0, 1.61, 0.108, 1.94)
   box(g, M.glass, 0.288, 1.56, 0, 1.58, 0.724, 1.79)
   for (const s of signs) {
     const z = 0.926 * s
-    box(g, M.white, -1.49, 1.245, z, 2.16, 0.39, 0.084)
+    box(g, M.chalk, -1.49, 1.245, z, 2.16, 0.39, 0.084)
     box(g, M.iron, -1.49, 0.975, z * 1.05, 2.11, 0.096, 0.037)
-    box(g, M.white, 0.35, 1.17, z, 1.58, 0.28, 0.076)
+    box(g, M.chalk, 0.35, 1.17, z, 1.58, 0.28, 0.076)
     box(g, M.red, -0.04, 0.797, z, 0.04, 0.186, 0.079)
     box(g, M.dark, -0.3, 1.43, z, 0.092, 1.02, 0.09)
-    beam(g, M.white, [1.015, 1.933, z], [1.312, 1.25, z], 0.098)
+    beam(g, M.chalk, [1.015, 1.933, z], [1.312, 1.25, z], 0.098)
     box(g, M.black, 1.067, 1.438, z * 1.18, 0.18, 0.17, 0.25)
     box(g, M.iron, -0.274, 1.245, z * 1.046, 0.196, 0.057, 0.051)
     box(g, M.iron, 2.6 * s, 0.67, 0, 0.16, 0.183, 2)
@@ -1243,7 +1689,10 @@ function pickup(W, M, scene) {
     box(g, M.red, -2.616, 1.218, z * 0.89, 0.092, 0.264, 0.21)
     box(g, M.lamp, 2.612, 1.075, z * 0.76, 0.076, 0.195, 0.342)
     for (const x of [-1.58, 1.69]) {
-      pin(g, M.black, x, 0.44, z, 0.44, 0.364, 24)
+      pin(g, M.black, x, 0.44, z, 0.427, 0.364, 36)
+      around(32, (a, b, i) => box(g, M.black, x + a * 0.43, 0.44 + b * 0.43, z, 0.042, 0.064, 0.356, 0, 0, (tau * i) / 32))
+      around(6, (a, b) => pin(g, M.steel, x + 0.163 * a, 0.44 + 0.163 * b, z * 1.25, 0.026, 0.05, 6))
+      box(g, M.black, x - 0.49, 0.433, z, 0.048, 0.43, 0.34, 0, 0, -0.09)
       pin(g, M.iron, x, 0.44, z * 1.19, 0.266, 0.08)
       pin(g, M.dark, x, 0.44, z * 1.246, 0.136, 0.08)
       ring(g, M.black, x, 0.44, z * 1.114, 0.352, 0.089)
