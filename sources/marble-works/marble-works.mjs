@@ -1,4 +1,4 @@
-// Velocity · local Z-up workshop, metres and seconds.
+// Marble Works · local Z-up workshop, metres and seconds.
 const arrival=5,loadTime=2.5,intro=arrival+loadTime,runTime=15,outro=2
 export const output={duration:intro+runTime+outro,fps:60,seedValue:413,size:[1280,720],tracer:'hardware',spp:4,
  render:{bounces:8},denoise:'temporal',temporal:{reflectionMotion:true},seed:'frame',sampleSequence:'frame',

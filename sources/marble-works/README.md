@@ -1,4 +1,4 @@
-# Velocity
+# Marble Works
 
 A rotating wheel tips a striped marble onto a spring launcher. Follow it
 through the loops and up a spiral back to the same basket.
@@ -18,16 +18,16 @@ may take a moment.
 
 For a Three.js preview with a fixed reflection probe, run
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory ..` here and open
-[Velocity](http://127.0.0.1:8000/velocity/).
+[Marble Works](http://127.0.0.1:8000/marble-works/).
 
 ## Render
 
-Use [velocity.mjs](./velocity.mjs) with the CLI. The shot lasts 24.5 seconds
+Use [marble-works.mjs](./marble-works.mjs) with the CLI. The shot lasts 24.5 seconds
 at 60 fps.
 
 ```sh
-mutracer-node still velocity.mjs --set track=Skyline --set preset=Dusk --t 16.7 --spp 16 --denoise oidn -o spiral.png
-mutracer-node render velocity.mjs -o velocity.mp4
+mutracer-node still marble-works.mjs --set track=Skyline --set preset=Dusk --t 16.7 --spp 16 --denoise oidn -o spiral.png
+mutracer-node render marble-works.mjs -o marble-works.mp4
 ```
 
 Defaults include Classic, Golden, 1280 × 720, 4 spp, 8 bounces, hardware ray tracing and

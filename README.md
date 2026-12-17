@@ -16,7 +16,7 @@ license covers the tooling only; each asset has its own license.
 | [Aperture](sources/aperture/) | Rangefinder camera, adjustable iris and exploded lens views |
 | [Clocktower](sources/clocktower/) | Clockwork, MaterialX metals, fog, day-to-night lighting |
 | [Night Desk](sources/night-desk/) | Caustics, 23 camera views, lamp, monitor and laptop controls |
-| [Velocity](sources/velocity/) | A marble machine with a moving camera |
+| [Marble Works](sources/marble-works/) | A marble machine with a moving camera |
 
 To make a new one, copy [docs/sketch-template.mjs](docs/sketch-template.mjs) and
 follow [docs/sketches.md](docs/sketches.md). Preview locally with `npm run serve`.
