@@ -8,12 +8,25 @@ export const output = {
 }
 export const ui = { layout: 'bar', theme: 'dark', accent: '#ff582e' }
 const choice = (label, ...options) => ({ type: 'choice', label, options, default: options[0] })
+const finishes = [
+  [0xfff3e3, 0x56575e, 0xff4211],
+  [0x9297a9, 0x252739, 0x89baff],
+  [0xced6bc, 0x38514b, 0xffb147],
+]
+const stems = [0xff7210, 0x21dc91, 0xff628c]
+const swatches = (colors) => colors.map((color) => '#' + color.toString(16).padStart(6, '0'))
 export const controls = {
   view: { ...choice('View', 'Macro', 'Full', 'Low angle'), camera: true },
-  palette: choice('Finish', 'Chalk', 'Midnight', 'Sage'),
-  stem: choice('Switch', 'Tangerine', 'Jade', 'Rose'),
+  palette: { ...choice('Finish', 'Chalk', 'Midnight', 'Sage'), swatches: swatches(finishes.map(([cap]) => cap)) },
+  stem: { ...choice('Switch', 'Tangerine', 'Jade', 'Rose'), swatches: swatches(stems) },
   light: { type: 'toggle', label: 'Backlight', icon: 'lightbulb', default: false },
-  explode: { type: 'toggle', label: 'Explode', default: false, transition: { duration: 0.55, ease: 'inOutSine' } },
+  backlightColor: { type: 'color', label: 'Backlight color', default: '#ff672c' },
+  explode: {
+    type: 'toggle',
+    label: 'Explode',
+    default: false,
+    transition: { duration: 0.55, ease: 'inOutSine' },
+  },
 }
 const rows = [
   ['Esc', 0.5, 'F1', 'F2', 'F3', 'F4', 0.25, 'F5', 'F6', 'F7', 'F8', 0.25, 'F9', 'F10', 'F11', 'F12', 'Del'],
@@ -363,16 +376,12 @@ export function frame({ scene, camera, state }) {
   camera.lookAt(...target)
   camera.fov = fov
   camera.updateProjectionMatrix()
-  const colors = [
-    [0xfff3e3, 0x56575e, 0xff4211],
-    [0x9297a9, 0x252739, 0x89baff],
-    [0xced6bc, 0x38514b, 0xffb147],
-  ][state.palette]
+  const colors = finishes[state.palette]
   keys.forEach((m, i) => m.color.setHex(colors[i]))
   seam.color.setHex(colors[2])
   seam.emissive.copy(seam.color).multiplyScalar(0.42)
-  stem.color.setHex([0xff7210, 0x21dc91, 0xff628c][state.stem])
-  led.emissive.setHex([0xff672c, 0x66bcff, 0x62ffbd][state.palette]).multiplyScalar(state.light * 5)
+  stem.color.setHex(stems[state.stem])
+  led.emissive.setHex(state.backlightColor).multiplyScalar(state.light * 5)
   // Spread around the switches so the active camera can stay fixed.
   table.position.y = -42 * spread
   plate.position.y = 10 - 21 * spread
@@ -402,6 +411,7 @@ export function frame({ scene, camera, state }) {
 
 export function behavior({ scene, state, set }) {
   const rig = rigs.get(scene)
+  let previousColor = state.backlightColor
   return {
     click({ object }) {
       while (object && object !== rig.detail && !rig.link.has(object) && object !== rig.knob)
@@ -414,8 +424,11 @@ export function behavior({ scene, state, set }) {
       if (!key) return
       rig.loose = key === rig.loose ? null : key
     },
-    // A click wakes one frame to lay out the caps, then sampling can resume.
     advance() {
+      if (state.backlightColor !== previousColor) {
+        previousColor = state.backlightColor
+        if (!state.light) set('light', 1)
+      }
       return false
     },
   }
