@@ -213,8 +213,8 @@ export async function setup({ THREE: T, load, rng }) {
         const print = mesh(cap, geo, ink[role === 1 ? 1 : 0], (18 - w) / 2, 10.025)
         print.rotation.x = -Math.PI / 2
       }
-      // A shallow wave across each row keeps neighbouring caps close together.
-      const lift = 2.5 * Math.sin(x / 26 + row * 1.25)
+      // Offset the rows and break up the wave so adjacent caps lift by different amounts.
+      const lift = 5.5 * Math.sin(x / 22 + row * 1.55) + 2 * Math.sin(x / 8 - row * 2.1)
       const key = { cap, x, z, w, role, lift, post, shell }
       caps.push(key)
       link.set(sw, key)
