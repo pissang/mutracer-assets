@@ -7,14 +7,31 @@
 </style>
 <script type="module">
   import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js'
-  import { setup, frame } from './velocity.mjs'
+  import { setup, frame, output } from './velocity.mjs'
 
   const { scene, camera } = setup({ THREE })
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setSize(1280, 720, false)
   renderer.toneMapping = THREE.AgXToneMapping
-  renderer.toneMappingExposure = 0.52
+  renderer.toneMappingExposure = output.display.toneMappingExposure
   document.body.append(renderer.domElement)
+
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  scene.traverse(obj => {
+    if (obj.isMesh) obj.castShadow = obj.receiveShadow = true
+    if (!obj.isDirectionalLight) return
+    obj.castShadow = true
+    obj.target.position.set(0, 7, 3)
+    obj.position.multiplyScalar(2).add(obj.target.position)
+    Object.assign(obj.shadow.camera, {left:-15, right:15, top:13, bottom:-13, near:1, far:52})
+    obj.shadow.camera.updateProjectionMatrix()
+    obj.shadow.mapSize.set(2048,2048)
+    obj.shadow.normalBias = .014
+    obj.shadow.bias = -.00012
+  })
+  scene.add(scene.children.find(o => o.isDirectionalLight).target)
+  scene.add(new THREE.HemisphereLight(0xffebd7, 0x967662, .82))
 
   // Capture the workshop once for reflections in the browser preview.
   const probe = new THREE.CubeCamera(0.1, 70, new THREE.WebGLCubeRenderTarget(256))

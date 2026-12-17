@@ -1,21 +1,34 @@
 // Velocity · local Z-up workshop, metres and seconds. One second of temporal handles.
-export const output={duration:26,fps:30,size:[1280,720],tracer:'hardware',spp:4,
+export const output={duration:26,fps:30,seedValue:413,size:[1280,720],tracer:'hardware',spp:4,
  render:{bounces:8},denoise:'temporal',temporal:{reflectionMotion:true},seed:'frame',sampleSequence:'frame',
- display:{toneMapping:'agx',toneMappingExposure:.52}}
+ display:{toneMapping:'agx',toneMappingExposure:.97,agxContrast:1.18}}
+export const ui={layout:'bar',theme:'dark',accent:'#f1b260'}
+const styles=['Golden','Dusk']
+export const controls={preset:{type:'choice',label:'Preset',options:styles,default:styles[0]}}
 const pi=Math.PI, tau=2*pi, {sin,cos,sqrt,exp}=Math, rad=pi/180
 const clamp=x=>Math.min(1,Math.max(0,x)), ease=x=>clamp(x)**2*(3-2*clamp(x))
 const mod=(x,n)=>(x%n+n)%n
 const seq=(n,fn)=>Array.from({length:n},(_,i)=>fn(i,i/(n-1)))
 const updates=new WeakMap()
-export function frame({scene,t}){updates.get(scene)(mod(t-1,24))}
-export function setup({THREE:T}){
+export function frame({scene,t,state}){updates.get(scene)(mod(t-1,24),state?.preset??0)}
+export function setup({THREE:T,rng}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(51,16/9,.035,100)
  const V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion(),X=V(1),Y=V(0,1),Z=V(0,0,1)
  const at=(p,d,s)=>p.clone().addScaledVector(d,s), vec=p=>Array.isArray(p)?V(...p):p
  const mat=(color,roughness=.35,metalness=.18)=>new T.MeshStandardMaterial({color,roughness,metalness})
- const blue=mat(0x204da3,.27,.43),red=mat(0xc4291b,.26,.3),gold=mat(0xe2b572,.21,.87),
- steel=mat(0xbec9d9,.15,.92),iron=mat(0x343843,.35,.62),white=mat(0xfaf1e3,.6,0),
- wood=mat(0xb5794e,.48,0),chrome=mat(0xe3e5e9,.023,1)
+ const lacquer=color=>new T.MeshPhysicalMaterial({color,roughness:.17,metalness:.48,clearcoat:1,clearcoatRoughness:.095})
+ // All finish and light pairs follow the order of the preset buttons.
+ const finishes=[]
+ function tint(material,dusk){
+   const colors=[material.color.clone(),new T.Color(dusk)]
+   finishes.push(i=>material.color.copy(colors[i]))
+   return material
+ }
+ const blue=lacquer(0x103b69),red=lacquer(0xc91408),gold=mat(0xffc46a,.135,.98),
+ steel=mat(0xd6dbe3,.064,1),iron=mat(0x343843,.35,.62),white=mat(0x998674,.36,.18),
+ chrome=mat(0xe3e5e9,.023,1)
+ tint(blue,0x243c59);tint(red,0xfc390d);tint(gold,0xf09b62)
+ tint(white,0x343647);tint(iron,0x172840)
  function put(parent,obj,p=[0,0,0]){parent.add(obj);obj.position.copy(vec(p));return obj}
  const group=(parent,p)=>put(parent,new T.Group(),p)
  const mesh=(a,g,m,p)=>put(a,new T.Mesh(g,m),p)
@@ -48,6 +61,7 @@ export function setup({THREE:T}){
    for(const [m,items] of sets){
      const count=items.reduce((s,o)=>s+o.geometry.attributes.position.count,0)
      const xyz=new Float32Array(3*count),nor=new Float32Array(3*count),idx=[]
+     const uv=m.map?new Float32Array(2*count):null
      let base=0
      for(const o of items){
        const g=o.geometry,tf=inv.clone().multiply(o.matrixWorld),nm=new T.Matrix3().getNormalMatrix(tf),p=V()
@@ -55,76 +69,349 @@ export function setup({THREE:T}){
          p.fromBufferAttribute(g.attributes.position,j).applyMatrix4(tf).toArray(xyz,3*(base+j))
          p.fromBufferAttribute(g.attributes.normal,j).applyNormalMatrix(nm).toArray(nor,3*(base+j))
        }
+       if(uv)uv.set(g.attributes.uv.array,2*base)
        for(const i of g.index.array)idx.push(base+i)
        base+=g.attributes.position.count
      }
      const g=new T.BufferGeometry()
      g.setAttribute('position',new T.BufferAttribute(xyz,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setIndex(idx)
+     if(uv)g.setAttribute('uv',new T.BufferAttribute(uv,2))
      mesh(root,g,m)
    }
  }
  const fixed=group(scene),hall=group(fixed);hall.rotation.z=-34*rad
- const sun=put(scene,new T.DirectionalLight(new T.Color(1,.803,.64),14.9),[-4.5,-10,9.25])
+ fixed.name='Workshop and rails'
+ function nightEmission(material,r,g,b){
+   const glow=new T.Color(r,g,b)
+   finishes.push(i=>i===1?material.emissive.copy(glow):material.emissive.setHex(0))
+ }
+ // Daylight enters through the windows and roof.
+ const sun=put(scene,new T.DirectionalLight(new T.Color(1,.61,.29),45),[-9.65,3.27,3.7])
+ const sunlight=[sun.color.clone(),new T.Color(0x438dff)]
+ const powers=[sun.intensity,2.4]
+ finishes.push(i=>{sun.color.copy(sunlight[i]);sun.intensity=powers[i]})
  // Three.js stores the nadir first. In this Z-up workshop height follows world Z.
- const w=512,h=256,data=new Float32Array(w*h*4)
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-   const a=tau*((i+.5)/w-.5),b=pi*((j+.5)/h-.5)
-   const x=cos(a)*cos(b),y=sin(b),z=sin(a)*cos(b)
-   const haze=exp(-3.6*Math.max(0,z)),day=ease((z+.09)/.13)
-   const glow=3.4*Math.max(0,(-4.5*x-10*y+9.25*z)/14.345)**22
-   const cloud=.48*ease((sin(17*x+4*y)+sin(19*y-7*z)+.4*cos(37*x+15*y)-.68)/1.2)
-   const light=day*(1.22*haze+cloud+glow)
-   data.set([.22+day*.15+light,.19+day*.67+.86*light,.16+day*1.65+.59*light,1],4*(j*w+i))
+ const lightDir=sun.position.clone().normalize()
+ function noise(x,y){
+   const i=Math.floor(x),j=Math.floor(y),u=ease(x-i),v=ease(y-j)
+   function hash(a,b){
+     let n=Math.imul(a,374761393)+Math.imul(b,668265263)
+     n=Math.imul(n^(n>>>13),1274126177)
+     return ((n^(n>>>16))>>>0)/4294967296
+   }
+   return (1-v)*((1-u)*hash(i,j)+u*hash(i+1,j))+v*((1-u)*hash(i,j+1)+u*hash(i+1,j+1))
  }
- const sky=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType)
- sky.mapping=T.EquirectangularReflectionMapping
- sky.colorSpace=T.LinearSRGBColorSpace
- sky.needsUpdate=true
- scene.background=scene.environment=sky
- box(fixed,[0,6,-.09],44,41,.18,mat(0xc7b6a4,.29,.095))
- let seed=413
- function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- const chalk=[0xede2d7,0xe3d7ca,0xf1e6da,0xeadcd0].map(c=>mat(c,.72,0))
- function wall(x,y,w,h,angle){
+ function makeSky(preset){
+   const w=512,h=w/2,data=new Float32Array(w*h*4)
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+     const a=tau*((i+.5)/w-.5),b=pi*((j+.5)/h-.5)
+     const x=cos(a)*cos(b),y=sin(b),z=sin(a)*cos(b)
+     const height=Math.max(0,z),horizon=exp(-4*Math.abs(z))
+     const west=Math.max(0,x*lightDir.x+y*lightDir.y+z*lightDir.z)
+     const offset=4*(j*w+i)
+     if(preset===1){
+       const blue=.25+.75*horizon+7*height+west**5
+       data.set([.042*blue,.29*blue,1.2*blue,1],offset)
+     }else{
+       // A soft aureole around the sun keeps window reflections broad enough to bloom.
+       const glow=4*west**4+115*west**15+160*west**100
+       const skyLight=.65+1.1*horizon+7*height
+       data.set([skyLight+glow,.88*skyLight+.61*glow,
+         (.72+.58*height)*skyLight+.26*glow,1],offset)
+     }
+   }
+   const sky=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType)
+   sky.mapping=T.EquirectangularReflectionMapping
+   sky.colorSpace=T.LinearSRGBColorSpace
+   sky.needsUpdate=true
+   return sky
+ }
+ const skies=[]
+ let activePreset=-1
+ function applyPreset(i){
+   if(activePreset===i)return
+   skies[i]??=makeSky(i)
+   scene.background=scene.environment=skies[i]
+   for(const apply of finishes)apply(i)
+   activePreset=i
+ }
+ let seed=output.seedValue
+ const rand=rng??(()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296})
+ const walnut=mat(0x613423,.37,.04),enamel=mat(0x183648,.34,.33),brass=mat(0xd59242,.26,.76)
+ tint(walnut,0x241c20);tint(enamel,0x10233a);tint(brass,0xb56331)
+ function surfaceMap(width,height,sample){
+   const pixels=new Uint8ClampedArray(width*height*4)
+   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+     const k=4*(j*width+i),c=sample(i/width,j/height)
+     pixels[k]=pixels[k+1]=pixels[k+2]=c
+     pixels[k+3]=255
+   }
+   return surfaceTexture(pixels,width,height)
+ }
+ function surfaceTexture(pixels,width,height){
+   const map=new T.DataTexture(new Uint8Array(pixels.buffer),width,height)
+   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+   map.generateMipmaps=true;map.needsUpdate=true
+   return map
+ }
+ const west=-10.75,east=12,front=-6,rear=18,ridge=(west+east)/2
+ const span=east-west,depth=rear-front,eaves=7.65,peak=11.85,slope=(peak-eaves)/(span/2)
+ const roofHeight=x=>peak-Math.abs(x-ridge)*slope
+ const bay=3,rafterStep=bay/4
+ // One strip of walnut per plank. The grain follows the length of the board.
+ const grainMap=surfaceMap(1024,1024,(x,v0)=>{
+   const u=tau*x,v=tau*v0
+   const warp=noise(u*1.6,v*6)-.5
+   const y=v+.067*sin(u+3*v)+.024*sin(2*u+5*v)+.052*warp
+   const bands=noise(.83*u,22*y)
+   const fibres=noise(5*u,107*y)
+   const pores=noise(39*u,244*y)
+   return 84+65*bands+64*fibres+40*pores
+ })
+ const boards=[0x70442c,0x683b25,0x643521,0x7c492d,0x713921].map((color,i)=>{
+   const m=new T.MeshPhysicalMaterial({color,map:grainMap,roughness:.51,roughnessMap:grainMap,clearcoat:.46,clearcoatRoughness:.155})
+   tint(m,[0x503536,0x493239,0x482c2c,0x614235,0x552f29][i])
+   finishes.push(j=>{m.clearcoat=[.46,.82][j];m.clearcoatRoughness=[.155,.12][j]})
+   const g=cube.clone(),uv=g.attributes.uv
+   for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j),(i+uv.getY(j))/5)
+   return {m,g}
+ })
+ box(hall,[ridge,front+depth/2,-.085],span,depth,.14,walnut)
+ const courses=Math.ceil(depth/.29),pitch=depth/courses
+ for(let i=0;i<courses;i++)for(let x=west-1.7*(i%2);x<east;x+=3.4){
+   const {g,m}=boards[Math.floor(rand()*boards.length)]
+   const left=Math.max(west,x),right=Math.min(east,x+3.4)
+   mesh(hall,g,m,[(left+right)/2,front+(i+.5)*pitch,-.016]).scale.set(right-left-.005,pitch-.004,.032)
+ }
+ // Continuous cast concrete. Broad curing stains, vertical streaks and small aggregate
+ // share a wall-space projection across the lintels, jambs and window aprons.
+ const wallHeight=depth/2
+ const cement=surfaceMap(2048,1024,(u,v)=>{
+   const x=u*depth,z=v*wallHeight
+   const wash=noise(x*.71,z*.63),warp=noise(x*2,z*2)
+   const clouds=noise(3*x+warp,3*z+wash)
+   const fines=noise(21*x,21*z),grit=noise(78*x,78*z)
+   const runs=noise(28*x+warp,z*1.4)
+   const pits=ease((grit-.72)*6)*ease((fines-.28)*3)
+   return 58+65*wash+46*clouds+23*runs+49*fines+58*grit-125*pits
+ })
+ // Shallow relief catches grazing light without making the dark pores shiny.
+ function relief({data,width,height}){
+   const pixels=new Uint8ClampedArray(data.length)
+   const n=V()
+   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+     const k=4*(j*width+i)
+     const dx=data[i?k-4:k]-data[i+1<width?k+4:k]
+     const dy=data[j?k-4*width:k]-data[j+1<height?k+4*width:k]
+     n.set(dx,dy,340).normalize().addScalar(1).multiplyScalar(127.5).toArray(pixels,k)
+     pixels[k+3]=255
+   }
+   return surfaceTexture(pixels,width,height)
+ }
+ const concrete=new T.MeshStandardMaterial({color:0xbabcbc,map:cement,roughness:.82,normalMap:relief(cement.image)})
+ function wallSection(parent,x,y,z,w,d,h,offset,gabled=false){
+   const shape=new T.BoxGeometry(w,d,h,gabled?2:1,1,1)
+   const {position,uv}=shape.attributes
+   for(let i=0;i<position.count;i++){
+     const dx=position.getX(i)
+     if(gabled&&position.getZ(i)>0)position.setZ(i,roofHeight(x+dx)-z+.12)
+     uv.setXY(i,(offset+dx)/depth,(z+position.getZ(i))/wallHeight)
+   }
+   if(gabled)shape.computeVertexNormals()
+   mesh(parent,shape,concrete,[x,y,z])
+ }
+ function gableWall(y,base,thickness){
+   wallSection(hall,ridge,y,base+.5,span,thickness,1,span/2,true)
+ }
+ function sideWall(x,y,w,angle){
    const g=group(hall,[x,y,0]);g.rotation.z=angle
-   box(g,[w/2,.11,h/2],w,.21,h,mat(0xb6a492,.82,0))
-   for(let j=0;j<h/.18;j++)for(let i=-.21*(j%2);i<w;i+=.42){
-     const left=Math.max(i,0),right=Math.min(w,i+.42)
-     if(right-left>.02)box(g,[(left+right)/2,.023,(j+.5)*.18],right-left-.009,.048,.17,chalk[Math.floor(rand()*4)])
+   const offset=angle<0?rear-y:y-front
+   wallSection(g,w/2,.11,eaves/2,w,.22,eaves,offset+w/2)
+ }
+ const graphite=mat(0x485663,.39,.59),beam=mat(0xe07624,.32,.38)
+ const zinc=mat(0xaeb7ba,.4,.68),bins=[0x667789,0x92999b,0x414b59].map(c=>mat(c,.48,.12))
+ gableWall(rear+.11,0,.22)
+ sideWall(west,9,rear-9,pi/2)
+ // Two adjacent east bays serve deliveries and pedestrian access.
+ sideWall(east,rear,rear-6,-pi/2)
+ sideWall(east,0,-front,-pi/2)
+ function entrance(y,width,h,rolling){
+   const g=group(hall,[east,y,0]);g.rotation.z=-pi/2
+   wallSection(g,0,.11,(eaves+h)/2,bay,.22,eaves-h,rear-y)
+   for(const side of [-1,1]){
+     const x=side*(bay+width)/4
+     wallSection(g,x,.11,h/2,(bay-width)/2,.22,h,rear-y+x)
+     box(g,[side*width/2,-.05,h/2],.105,.15,h,graphite)
+   }
+   box(g,[0,.035,h/2],width,.07,h,graphite)
+   box(g,[0,-.09,h],width+.14,.25,rolling?.35:.12,iron)
+   if(rolling){
+     for(let z=.14;z<h-.12;z+=.14)box(g,[0,-.013,z],width-.1,.025,.022,zinc)
+     box(g,[0,-.048,.07],width-.1,.06,.12,beam)
+   }else{
+     box(g,[0,-.012,.22],width-.14,.024,.35,zinc)
+     for(const z of [.26,1.16,2.06])hub(g,V(-width/2+.055,-.079,z),Z,.025,.16,steel)
+     hub(g,V(.46,-.04,1.04),Y,.052,.08,iron)
+     rod(g,[.26,-.085,1.04],[.46,-.085,1.04],.025,brass)
    }
  }
- wall(-10.75,18,22.75,10.5,0);wall(-10.75,6,12,7.64,pi/2)
- box(hall,[12.1,5,3.83],.2,26,7.66,white)
- for(let x=-8;x<=12;x+=5)box(hall,[x,17.86,4.2],.39,.34,8.4,white)
- for(let i=0;i<=25;i++)box(hall,[-10.75,-9+i*.6,3.85],.09,.053,7.7,iron)
- for(let i=0;i<10;i++)box(hall,[-10.75,-1.5,.8*i],.09,15,.05,iron)
- for(let i=0;i<24;i++)box(hall,[i-11,-6,3.8],.09,.12,7.6,iron)
- for(let i=0;i<8;i++)box(hall,[.5,-6,i],23,.12,.065,iron)
- for(let i=0;i<=36;i++)for(const s of [-1,1]){
-   const y=18-.75*i,x=.625+s*11.375
-   rod(hall,[x,y,7.65],[.625,y,11.85],i%5?.052:.22,i%5?iron:white,true)
-   if(!(i%5)){box(hall,[x,y,3.8],.28,.31,7.6,white);rod(hall,[x,y,6.35],[x-s*2.275,y,8.49],.14,white,true)}
+ entrance(1.5,2.68,3.4,true)
+ entrance(4.5,1.18,2.32,false)
+ // Window grids fill the west and front bays between the sill and the eaves.
+ for(const [x,y,width,a] of [[west,front,9-front,pi/2],[east,front,span,pi]]){
+   const g=group(hall,[x,y]);g.rotation.z=a
+   for(const [z,h] of [[.65,1.3],[7.2,.9]])wallSection(g,width/2,.11,z,width,.22,h,width/2)
+   for(let i=0;i<=20;i++)box(g,[i*width/20,0,4.03],i%5?.052:.19,.14,5.46,iron)
+   for(let i=0;i<=6;i++)box(g,[width/2,0,1.3+i*.91],width,.17,i%3?.045:.125,iron)
  }
- for(let i=-6;i<=6;i++)box(hall,[.625+i*11.375/6,4.5,11.85-Math.abs(i)*.7],.119,27,.14,white)
- box(hall,[2,16.75,3.65],20,2.5,.28,white)
- for(let i=-8;i<=12;i++)rod(hall,[i,15.49,3.77],[i,15.49,4.83],.025,iron)
- for(const z of [3.84,4.31,4.82])rod(hall,[-8,15.49,z],[12,15.49,z],.025,iron)
- for(const x of [-6,-3,4,7]){
-   for(const s of [-1,1])for(const q of [-1,1])box(hall,[x+s*.81,17.3+q*.305,1.18],.046,.046,2.36,iron)
-   for(let j=0;j<5;j++){
-     const z=.16+j*.53;box(hall,[x,17.3,z],1.71,.66,.057,wood)
-     for(let k=0;k<3;k++)for(let l=0;l<1+rand()*3;l++)box(hall,[x-.5+.5*k,17.3,z+.065+l*.07],.39,.36,.06,[white,wood,red,blue][Math.floor(rand()*4)]).rotation.z=rand()*.2
+ // Main frames carry the roof and pendant loads. Intermediate rafters support the glazing.
+ for(let i=0;i<=depth/rafterStep;i++)for(const x of [west,east]){
+   const y=rear-rafterStep*i,main=i%(bay/rafterStep)===0
+   rod(hall,[x,y,eaves],[ridge,y,peak],main?.23:.075,main?enamel:iron,true)
+   if(main){
+     box(hall,[x,y,eaves/2],.28,.31,eaves,enamel)
+     const brace=x+(ridge-x)*.16
+     rod(hall,[x,y,6.68],[brace,y,roofHeight(brace)],.14,enamel,true)
    }
  }
- for(const x of [3,-2]){
-   box(hall,[x,14.55,.58],3,.61,.09,wood)
-   for(const i of [-1,1])for(const j of [-1,1])box(hall,[x+i*1.2,14.55+.23*j,.29],.065,.065,.58,iron)
+ const strip=span/12
+ for(let i=-6;i<=6;i++){
+   const x=ridge+i*strip
+   const fascia=Math.abs(i)===6
+   box(hall,[x,front+depth/2,roofHeight(x)+.045],fascia?.28:.119,depth,fascia?.32:.21,enamel)
  }
- const light=mat(0xfff3dd);light.emissive.setRGB(4,3.6,3)
- for(const [x,y,z] of [[-4.63,10,4.98],[-.91,14.9,6.52],[6.92,11.5,5.16],[-1.9,3,5.7],[5.1,5.69,7.31]]){
-   rod(hall,[x,y,z],[x,y,11.85-Math.abs(x-.625)*4.2/11.375],.015,iron)
-   mesh(hall,new T.CylinderGeometry(.09,.31,.24,32),steel,[x,y,z+.12]).rotation.x=pi/2
-   hub(hall,V(x,y,z),Z,.295,.021,light)
+ for(const side of [-1,1])for(let i=0;i<6;i++){
+   if(i===2)continue
+   const x=ridge+side*(i+.5)*strip
+   box(hall,[x,front+depth/2,roofHeight(x)+.17],strip*Math.hypot(1,slope),depth,.16,walnut).rotation.y=side*Math.atan(slope)
+ }
+ gableWall(front-.11,eaves,.22)
+ // Rear inspection gallery above the store. Keep the entire right aisle clear up to the stairs.
+ const deckTop=3.79,edge=15.5,postY=edge+.12
+ box(hall,[ridge,(rear+edge)/2,deckTop-.1],span,rear-edge,.2,graphite)
+ for(const y of [postY,rear-.22])box(hall,[ridge,y,deckTop-.31],span,.21,.24,enamel)
+ for(const x of [-10.5,-8,-4.5,0,4.5,8.5,11.75]){
+   for(const y of [postY,rear-.22]){
+     box(hall,[x,y,(deckTop-.43)/2],.19,.19,deckTop-.43,enamel)
+     box(hall,[x,y,.04],.35,.35,.08,graphite)
+   }
+   box(hall,[x,(rear+edge)/2,deckTop-.31],.17,rear-edge,.22,iron)
+ }
+ function galleryStairs(){
+   function guard(a,b,skipStart=false,skipEnd=false){
+     const count=Math.ceil(a.distanceTo(b)/1.25)
+     for(let i=skipStart?1:0;i<=count-(skipEnd?1:0);i++){
+       const p=a.clone().lerp(b,i/count)
+       rod(hall,p,at(p,Z,1.05),.033,graphite)
+     }
+     for(const z of [.52,1.05])rod(hall,at(a,Z,z),at(b,Z,z),.036,z===1.05?beam:graphite)
+   }
+   // Two flights share a supported half landing. The landing and gallery are the last treads.
+   const risers=11,run=.27,mid=deckTop/2,rise=mid/risers,width=1.24
+   const turn=edge-run*(risers-1),end=turn-1.36
+   const right=east-.48,upper=right-width,lower=upper-.18-width
+   guard(V(west,edge,deckTop),V(upper,edge,deckTop))
+   guard(V(right,edge,deckTop),V(east,edge,deckTop))
+   box(hall,[(lower+right)/2,(turn+end)/2,mid-.095],right-lower,turn-end,.19,graphite)
+   for(const x of [lower,right]){
+     for(const y of [end,turn]){
+       box(hall,[x,y,(mid-.19)/2],.13,.13,mid-.19,enamel)
+       box(hall,[x,y,.04],.25,.25,.08,graphite)
+     }
+     guard(V(x,end,mid),V(x,turn,mid),false,true)
+   }
+   guard(V(lower,end,mid),V(right,end,mid),true,true)
+   function flight(x,y,z,dir){
+     for(let i=0;i<risers-1;i++){
+       const front=y+dir*i*run,top=z+(i+1)*rise
+       box(hall,[x+width/2,front+dir*run/2,top-.033],width,run,.066,graphite)
+       box(hall,[x+width/2,front,top-.03],width,.025,.06,beam)
+     }
+     for(const side of [x,x+width]){
+       const a=V(side,y,z),b=V(side,y+dir*(risers-1)*run,z+mid)
+       rod(hall,a,b,.16,enamel,true)
+       guard(a,b,false,dir>0)
+     }
+   }
+   flight(lower,edge,0,-1)
+   flight(upper,turn,mid,1)
+   guard(V(lower+width,turn,mid),V(upper,turn,mid),true,true)
+ }
+ galleryStairs()
+ // Recessed station clock. Depth runs toward the room along local -Y.
+ function stationClock(){
+   const clock=group(hall,[.9,rear-.35,6.7])
+   box(clock,[0,.31,0],.62,.12,1.95,iron)
+   const casework=tint(lacquer(0x291911),0x132439)
+   const ink=mat(0x201b1a,.28,.42)
+   const ivory=tint(new T.MeshPhysicalMaterial({color:0xffe2a7,roughness:.55,clearcoat:.26,clearcoatRoughness:.19}),
+     0xffd18c)
+   nightEmission(ivory,.45,.195,.046)
+   const center=depth=>V(0,-depth,0)
+   function disc(radius,depth,thickness,finish){
+     mesh(clock,new T.CylinderGeometry(radius,radius,thickness,96),finish,center(depth))
+   }
+   disc(1.68,.03,.58,casework)
+   disc(1.58,.33,.06,brass)
+   disc(1.42,.365,.035,ivory)
+   for(const [radius,depth,width,finish] of [
+     [1.64,.305,.048,gold],[1.53,.36,.091,brass],[1.44,.413,.036,gold],
+     [1.397,.391,.019,ink],[1.33,.385,.008,brass],[1.036,.385,.006,brass]
+   ])ring(clock,center(depth),Y,radius,width,finish,96)
+   for(let i=0;i<60;i++){
+     const a=i*tau/60,d=V(sin(a),0,cos(a)),hour=i%5===0
+     const p=center(hour?.413:.395)
+     rod(clock,at(p,d,hour?1.09:1.23),at(p,d,1.315),hour?.066:.024,ink,true)
+     if(hour)hub(clock,at(center(.46),d,1.53),Y,.035,.044,gold)
+   }
+   for(const [angle,length,width,depth] of [[-pi/3,.84,.105,.477],[pi/3.6,1.19,.072,.56]]){
+     const d=V(sin(angle),0,cos(angle)),p=center(depth)
+     rod(clock,at(p,d,-.18),at(p,d,length),width,ink,true)
+     const inset=at(p,Y,-width*.5)
+     rod(clock,at(inset,d,.22),at(inset,d,length-.1),.015,gold,true)
+   }
+   disc(.142,.51,.26,brass)
+   disc(.091,.66,.05,red)
+   disc(.035,.69,.024,gold)
+ }
+ stationClock()
+ // Parts bins face the picking aisle between the racks and gallery posts.
+ function storageBay(x){
+   const rack=group(hall,[x,17.24,0])
+   for(const s of [-1,1]){
+     for(const y of [-.39,.39]){
+       box(rack,[s*1.12,y,1.43],.096,.09,2.86,graphite)
+       box(rack,[s*1.12,y,.045],.19,.18,.09,zinc)
+     }
+     for(let j=0;j<4;j++){
+       const y=j%2?.37:-.37
+       rod(rack,[s*1.12,y,.15+j*.66],[s*1.12,-y,.81+j*.66],.045,zinc,true)
+     }
+   }
+   for(let j=0;j<4;j++){
+     const z=.19+j*.68
+     box(rack,[0,0,z],2.18,.76,.055,zinc)
+     for(const y of [-.39,.39])box(rack,[0,y,z-.03],2.15,.08,.112,beam)
+     for(const s of [-1,1])hub(rack,V(s*1.025,-.433,z-.03),Y,.021,.016,steel)
+     for(let k=0;k<3;k++){
+       if(rand()<.18)continue
+       const x=(k-1)*.69,h=rand()<.5?.29:.43
+       const bin=bins[Math.floor(rand()*bins.length)]
+       box(rack,[x,0,z+.03+h/2],.59,.62,h,bin)
+       box(rack,[x,0,z+.03+h],.63,.65,.05,graphite)
+       box(rack,[x,-.32,z+h-.065],.21,.025,.06,iron)
+       box(rack,[x-.18,-.316,z+.104],.13,.017,.063,white)
+     }
+   }
+ }
+ for(const x of [-6,-3,3,6])storageBay(x)
+ const light=mat(0xfff3dd)
+ nightEmission(light,510,225,71)
+ for(const [x,y,z] of [[-4,12,5.7],[-1.5,3,6.2],[4,6,7.3]]){
+   rod(hall,[x,y,z],[x,y,roofHeight(x)],.015,iron)
+   mesh(hall,new T.CylinderGeometry(.09,.36,.24,32),enamel,[x,y,z+.12]).rotation.x=pi/2
+   hub(hall,V(x,y,z),Z,.334,.021,light)
+   ring(hall,V(x,y,z),Z,.356,.018,brass)
  }
  const C=V(-2.56,9.92,2.82),R=.297,az=41*rad,axis=X.clone().applyAxisAngle(Z,az)
  const seat=a=>V(2.04*cos(a),0,2.04*sin(a)),world=p=>p.applyAxisAngle(Z,az).add(C)
@@ -181,12 +468,15 @@ export function setup({THREE:T}){
  const thin=arr=>arr.filter((_,i)=>i%3===0||i===arr.length-1)
  for(const s of [-1,1])pipe(fixed,thin(pts.map((_,i)=>rail(i,s))),.056,steel,14)
  const spine=pts.map((p,i)=>at(p,up[i],-.479))
- pipe(fixed,thin(spine.slice(start)),.064,red)
+ const spineRadius=.079
+ pipe(fixed,thin(spine.slice(start)),spineRadius,red)
  pipe(fixed,thin(pts.map((p,i)=>at(p,up[i],.336)).slice(start)),.029,steel)
  function support(p,offset=0){
    const foot=V(p.x+offset,p.y,.08)
    box(fixed,foot,.47,.4,.16,white);box(fixed,at(foot,Z,.095),.36,.28,.05,blue)
    rod(fixed,foot,p,.08,blue);hub(fixed,at(foot,Z,.16),Z,.109,.11,gold)
+   for(const x of [-.139,.139])for(const y of [-.1,.1])
+     hub(fixed,foot.clone().add(V(x,y,.129)),Z,.022,.018,gold)
    hub(fixed,p,Z,.094,.12,gold)
  }
  for(const w of [.16,2.19,3.08,4.7,6.25,8.36,10.54,12.49,dist[start]-.35]){
@@ -209,19 +499,25 @@ export function setup({THREE:T}){
      const a=at(at(pts[i],side[i],s*.235),up[i],-.343)
      rod(fixed,spine[i],a,.034,blue);hub(fixed,a,dir[i],.051,.075,gold)
    }
-   if(k++%3===0){ring(fixed,pts[i],dir[i],.42,.027,blue);rod(fixed,at(pts[i],up[i],.35),at(pts[i],up[i],.42),.033,gold)}
+   if(k++%3===0){
+     ring(fixed,pts[i],dir[i],.42,.027,blue)
+     rod(fixed,at(pts[i],up[i],.35),at(pts[i],up[i],.42),.033,gold)
+     hub(fixed,spine[i],dir[i],spineRadius+.009,.082,gold)
+     for(const s of [-1,1])ring(fixed,at(spine[i],dir[i],s*.037),dir[i],spineRadius+.009,.006,gold,16)
+   }
    if(dist.at(-1)-dist[i]<1)ring(fixed,pts[i],dir[i],.438,.034,red)
  }
  for(const j of [0,87,333,420,512,625,730,775,936,1131,1296,1420,1544,1610,1710,1830,1960,2080,2190,2300,2420,2530,2670,2770,2900,3030,3170,3270,3380,3490]){
    const i=j+start,p=spine[i]
    if(p.z>4.2||j===1131||j===1544){
      ring(fixed,pts[i],dir[i],.42,.03,blue)
-     const q=at(pts[i],up[i],j===1131?-.42:.42),a=q.clone().applyAxisAngle(Z,34*rad)
-     a.y=Math.round(a.y/.75)*.75;a.z=11.85-Math.abs(a.x-.625)*4.2/11.375
-     rod(fixed,q,a.applyAxisAngle(Z,-34*rad),.023,iron)
+     const q=at(pts[i],up[i],j===1131?-.42:.42),a=q.clone().applyAxisAngle(Z,-hall.rotation.z)
+     a.y=Math.round(a.y/rafterStep)*rafterStep;a.z=roofHeight(a.x)
+     rod(fixed,q,a.applyAxisAngle(Z,hall.rotation.z),.023,iron)
    }else support(p,j===87?1.06:j===333?-1.06:0)
  }
  const stand=group(fixed,C),wheel=group(scene,C),rotor=group(wheel),deck=group(scene,deckPos)
+ wheel.name='Lift wheel';deck.name='Spring launcher'
  wheel.rotation.z=stand.rotation.z=deck.rotation.z=az
  for(const y of [-.55,1.3]){
    for(const s of [-1,1]){
@@ -248,7 +544,7 @@ export function setup({THREE:T}){
    }),.012,gold,6)
    hub(cup,V(0,0,-.246),Z,.151,.02,white);ring(cup,V(0,0,-.222),Z,.169,.013,gold)
    batch(cup)
-   const ball=group(scene);balls.push(ball)
+   const ball=group(scene);ball.name=`Marble ${i+1}`;balls.push(ball)
    mesh(ball,new T.SphereGeometry(R,80,52),chrome)
    const stripe=mat([0x8435de,0xffbf05,0xeb1912,0x084ffe,0x00b54f,0xff6405][i],.066,.76)
    const g=new T.BufferGeometry(),v=[],indices=[]
@@ -260,7 +556,7 @@ export function setup({THREE:T}){
    g.setAttribute('normal',new T.Float32BufferAttribute(v,3));g.setAttribute('position',new T.Float32BufferAttribute(v.map(x=>x*(R+.00095)),3));g.setIndex(indices)
    mesh(ball,g,stripe).rotation.set(-.31,.64,-.8)
  }
- batch(rotor);batch(fixed)
+ batch(rotor)
  const spring=group(deck,[.574,0,0]),shoe=group(deck)
  pipe(spring,seq(181,(_,t)=>V(.72*t,.126*cos(12*pi*t),.126*sin(12*pi*t))),.018,red)
  hub(deck,V(.538),X,.181,.072,blue);hub(deck,V(.659),X,.054,.202,steel)
@@ -320,6 +616,7 @@ export function setup({THREE:T}){
  }
  const correction=spin.at(-1).clone().invert()
  spin.forEach((q,i)=>q.multiply(Q().slerp(correction,ease((i/40-release)/(12.741-release)))))
+ batch(fixed)
  // Periodic cubic camera track, with a damped lead on the hero.
  function spline(rows,t){
    const i=rows.findLastIndex(r=>r[0]<=t),N=rows.length
@@ -355,7 +652,8 @@ export function setup({THREE:T}){
    return {p,d,fov:2*Math.atan(15.1875/focal)/rad,fStop:12*(1-w)+w*lens[1],focus:Math.max(.4,hero(i).clone().sub(p).dot(d))}
  })
  camera.up.copy(Z)
- updates.set(scene,t=>{
+ updates.set(scene,(t,preset)=>{
+   applyPreset(preset)
    const i=mod(Math.round(t*30),720),time=i/40+4.5,phi=phase(time)
    rotor.rotation.y=phi
    for(let j=0;j<6;j++){
@@ -367,6 +665,7 @@ export function setup({THREE:T}){
    spring.scale.x=1-press/.72;shoe.position.x=1.356-press
    const {p,d,fov,fStop,focus}=cameras[i]
    camera.position.copy(p);camera.lookAt(at(p,d,1));camera.fov=fov;camera.updateProjectionMatrix()
+   camera.userData.mutracerOrbitTarget=at(p,d,focus).toArray()
    camera.userData.mutracerLens={sensorHeight:30.375,focusDistance:focus,fStop}
  })
  frame({scene,t:1})
