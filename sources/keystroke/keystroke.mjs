@@ -13,7 +13,6 @@ export const controls = {
   palette: choice('Finish', 'Chalk', 'Midnight', 'Sage'),
   stem: choice('Switch', 'Tangerine', 'Jade', 'Rose'),
   light: { type: 'toggle', label: 'Backlight', icon: 'lightbulb', default: false },
-  autofocus: { type: 'toggle', label: 'Autofocus', default: true },
   explode: { type: 'toggle', label: 'Explode', default: false, transition: { duration: 0.55, ease: 'inOutSine' } },
 }
 const rows = [
@@ -172,8 +171,7 @@ export async function setup({ THREE: T, load, rng }) {
       box(sw, glass, 0, 5.6, -5.5, 8, 1.7, 2.2)
       box(sw, glass, 0, 5.6, 4, 8, 1.3, 1.15)
       mesh(sw, slab(6.5, 6.5, 1.5, 0.22, 0.55), stem, 0, 5.8)
-      const post = box(sw, stem, 0, 8.45, 0, 4.2, 2.4, 1.2)
-      post.name = `Stem ${caps.length + 1}`
+      box(sw, stem, 0, 8.45, 0, 4.2, 2.4, 1.2)
       box(sw, stem, 0, 8.45, 0, 1.2, 2.4, 4.2)
       const cap = mesh(scene, null, null, x, 16, z)
       const role =
@@ -201,8 +199,7 @@ export async function setup({ THREE: T, load, rng }) {
             [10, 2.65, 1],
           ])
         )
-      const shell = mesh(cap, shapes.get(u), keys[role])
-      shell.name = `Cap ${caps.length + 1}`
+      mesh(cap, shapes.get(u), keys[role])
       cap.name = label || 'Space'
       if (label) {
         const geo = new T.PlaneGeometry(14, 14),
@@ -215,7 +212,7 @@ export async function setup({ THREE: T, load, rng }) {
       }
       // Offset the rows and break up the wave so adjacent caps lift by different amounts.
       const lift = 5.5 * Math.sin(x / 22 + row * 1.55) + 2 * Math.sin(x / 8 - row * 2.1)
-      const key = { cap, x, z, w, role, lift, post, shell }
+      const key = { cap, x, z, w, role, lift }
       caps.push(key)
       link.set(sw, key)
       link.set(cap, key)
@@ -335,7 +332,6 @@ export async function setup({ THREE: T, load, rng }) {
     l.lookAt(50, 14, 0)
     scene.add(l)
   }
-  const reference = caps.find((k) => k.cap.name === '|\\')
   rigs.set(scene, {
     caps,
     keys,
@@ -350,8 +346,7 @@ export async function setup({ THREE: T, load, rng }) {
     detail,
     ribs,
     table,
-    subject: reference,
-    loose: reference,
+    loose: caps.find((k) => k.cap.name === '|\\'),
   })
   return { scene, camera }
 }
@@ -368,14 +363,6 @@ export function frame({ scene, camera, state }) {
   camera.lookAt(...target)
   camera.fov = fov
   camera.updateProjectionMatrix()
-  // The sketch lens assumes metres. Scale a 24 mm sensor to our millimetre coordinates.
-  camera.userData.mutracerLens = {
-    sensorHeight: 24 * 1000,
-    fStop: state.view === 0 ? 10 + 12 * spread : 22,
-    focusDistance: state.autofocus
-      ? (loose ? loose.post : rig.subject.shell).name
-      : camera.position.distanceTo(camera.position.clone().fromArray(target)),
-  }
   const colors = [
     [0xfff3e3, 0x56575e, 0xff4211],
     [0x9297a9, 0x252739, 0x89baff],
@@ -425,7 +412,6 @@ export function behavior({ scene, state, set }) {
       }
       const key = object === rig.detail ? rig.loose : rig.link.get(object)
       if (!key) return
-      rig.subject = key
       rig.loose = key === rig.loose ? null : key
     },
     // A click wakes one frame to lay out the caps, then sampling can resume.
