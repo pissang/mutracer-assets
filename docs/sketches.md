@@ -34,6 +34,7 @@ folder under about 2 MB. Prefer WebP textures at the smallest size that holds up
 | `output` | yes | Render settings, plus duration and frame rate for an animated sketch |
 | `setup(context)` | yes | Builds and returns `{scene, camera}`; may be async |
 | `frame(context)` | yes | Poses the scene for one time and set of control values |
+| `requires` | no | Export `const requires = ['rapier']` for initialized `RAPIER` in web and CLI setup and web viewer behavior |
 | `controls` | no | States the viewer user can switch: views, lights, open or closed |
 | `ui` | no | Viewer-only look of the controls: layout, theme and accent |
 | `behavior(context)` | no | Viewer-only script for clicks and per-step simulation |

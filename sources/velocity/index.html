@@ -4,12 +4,20 @@
 <style>
   body { margin: 0; background: #101216; display: grid; place-items: center; height: 100vh }
   canvas { width: min(100vw, 177.78vh); height: auto }
+  nav { position: fixed; bottom: 20px; display: flex; gap: 4px; padding: 5px; background: #13161bed; border-radius: 24px }
+  button { font: 600 13px system-ui; color: #eee; background: transparent; border: 0; padding: 8px 14px; border-radius: 20px; cursor: pointer }
+  button[aria-pressed="true"] { background: #f1b260; color: #151719 }
 </style>
+<nav aria-label="Track"></nav>
 <script type="module">
   import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js'
-  import { setup, frame, output } from './velocity.mjs'
+  import { setup, frame, output, requires, controls } from './velocity.mjs'
 
-  const { scene, camera } = setup({ THREE })
+  import { libraries } from '../preview.mjs'
+
+  const { scene, camera } = setup({ THREE, ...await libraries(requires) })
+  const state = { track: controls.track.options.indexOf(controls.track.default) }
+  frame({ scene, camera, state, t: 0 })
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setSize(1280, 720, false)
   renderer.toneMapping = THREE.AgXToneMapping
@@ -39,11 +47,26 @@
   probe.update(renderer, scene)
   scene.environment = probe.renderTarget.texture
 
+  const nav = document.querySelector('nav')
+  controls.track.options.forEach((name, track) => {
+    const button = document.createElement('button')
+    button.textContent = name
+    button.setAttribute('aria-pressed', track === state.track)
+    button.onclick = () => {
+      if (track === state.track) return
+      nav.children[state.track].setAttribute('aria-pressed', false)
+      state.track = track
+      button.setAttribute('aria-pressed', true)
+    }
+    nav.append(button)
+  })
+
   let start
   renderer.setAnimationLoop(now => {
     start ??= now
-    const t = 1 + ((now - start) / 1000) % 24
-    frame({ scene, camera, t })
+    const elapsed = (now - start) / 1000
+    const t = elapsed % output.duration
+    frame({ scene, camera, state, t })
     renderer.render(scene, camera)
   })
 </script>
