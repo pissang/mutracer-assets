@@ -179,7 +179,8 @@ sketch, serve this repository's `sources/` folder and point a local viewer at it
    {
      "id": "my-sketch",
      "name": "My Sketch",
-     "tag": "Caustics",
+     "kind": "product",
+     "tags": ["Caustics", "Glass"],
      "url": "my-sketch/my-sketch.mjs",
      "format": "sketch",
      "license": "CC0",
@@ -189,13 +190,17 @@ sketch, serve this repository's `sources/` folder and point a local viewer at it
    }
    ```
 
-   `url` and `thumbnail` are relative to `sources/`.
+   `url` and `thumbnail` are relative to `sources/`. `kind` and `tags` come
+   from the lists in `viewer/src/engine/exampleTags.ts`.
 3. Run `VITE_SKETCH_ASSETS_BASE=http://127.0.0.1:8013/ npm run viewer` and open
    the sketch from Examples.
 
 Check every camera view, every control at both ends and during its
 transition, and a few clicks if the sketch has a behavior. Errors appear in a
 toast and in the browser console.
+
+Once the sketch looks right, run `npm run thumbnails -- my-sketch` to render
+`sources/my-sketch/thumbnail.webp` from its default view in headless Chrome.
 
 ## Render with the CLI
 
