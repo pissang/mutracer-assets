@@ -5,3 +5,4 @@ work/
 !.env.example
 .DS_Store
 *.log
+plans
