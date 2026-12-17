@@ -22,3 +22,6 @@ mutracer-node render clocktower.mjs --frames 40-615 -o clocktower.mp4
 
 Defaults: 1920 × 1080, 8 spp, 6 bounces, hardware ray tracing and temporal
 denoising. Add `--size 640x360 --spp 2` for a quick preview.
+
+In MuTracer WebGPU, `setup({THREE, load, noise: true})` varies the fog density
+in world space. The CLI supports only uniform fog, so leave `noise` off there.

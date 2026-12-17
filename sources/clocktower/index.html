@@ -32,7 +32,7 @@ import {setup,frame,output} from './clocktower.mjs'
 
 RectAreaLightUniformsLib.init()
 const {scene,camera}=setup({THREE})
-scene.fog=new THREE.FogExp2(0x998475,scene.userData.mutracerVolumes[0].density)
+scene.fog=new THREE.FogExp2(0x998475,scene.getObjectByName('Tower mist').material.userData.mutracerVolume.density)
 const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true})
 renderer.setSize(1280,720,false)
 renderer.toneMapping=THREE.AgXToneMapping
