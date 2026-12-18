@@ -59,7 +59,10 @@ function sections(side, stations) {
       row[0][1] -= 0.16;
       row[1][1] -= 0.02;
       const overhang = L && end ? 0.345 : 0;
-      const offset = front ? (L ? 0.58 : 0.85) : 0;
+      // Keep the vertical return in the tangent plane of the side rail.
+      const slope =
+        L && front ? (stations[1][1] - z1) / (stations[1][5] - w) : 0;
+      const offset = front ? (L ? slope * r : 0.85) : 0;
       for (let j = 0; j < xs.length; j++)
         row[j][2] -= offset * ((xs[j] - 0.335) / (shoulder - 0.335)) ** 3;
       for (const [inset, down, t] of [
@@ -73,7 +76,7 @@ function sections(side, stations) {
         row.push([
           side * (w - r * inset),
           b - r * down,
-          z1 - offset * (1 - t) + overhang * r * down,
+          z1 - offset * (L ? inset : 1 - t) + overhang * r * down,
         ]);
       }
       return row;
@@ -89,12 +92,41 @@ export function primary(surface) {
     loft(surface, sections(1, right), 1),
   ];
 }
+// The lower edge follows a cubic guide into the side tangent plane.
+// Keep the last two tangents slightly apart so the corner cell has area.
+function landing(front, leading, side) {
+  const rail = front.map(([x, , z], j) => [
+    x - side * smooth((j - 7) / 8) * 0.57,
+    11.31 + 0.012 * x,
+    z - 0.27,
+  ]);
+  if (side > 0) return rail;
+
+  const start = 6;
+  const a = rail[start],
+    p = front.at(-1),
+    d = leading.at(-1);
+  const onSide = (inset, y) => [p[0] + inset, y, p[2] + (inset * d[2]) / d[0]];
+  const b = onSide(3.52, 11.11),
+    c = onSide(2.63, 11.09),
+    end = onSide(1.15, 11.41);
+  for (let j = start + 1; j < rail.length; j++) {
+    const t = (j - start) / (rail.length - 1 - start),
+      v = 1 - t;
+    rail[j] = end.map(
+      (q, k) =>
+        v ** 3 * a[k] + 3 * t * v * v * b[k] + 3 * t * t * v * c[k] + t ** 3 * q
+    );
+  }
+  return rail;
+}
 function loft(surface, rows, side) {
   const patch = (mat, rows, sign) =>
     surface(mat, rows, 160, 88, sign, 0, "crown");
   const crown = patch("key", rows, side);
-  // Roll the entire leading edge down to one landing plane. Preserve the
-  // leading handles as a single derivative field all the way to the corner.
+  const edge = landing(rows[0], crown.leading, side);
+  const extent = side < 0 ? 0.14 : 0.023;
+  // The first handle row preserves the full leading derivative field.
   const nose = [
     [0, 0],
     [0.24, 0],
@@ -102,17 +134,12 @@ function loft(surface, rows, side) {
     [0.84, 0.39],
     [1, 1],
   ].map(([run, drop]) =>
-    rows[0].map(([x, y, z], j) => {
-      const [dx, dy, dz] = crown.leading[j];
-      const extent = side < 0 ? 0.14 : 0.023;
-      const t = extent * (run - drop);
-      const shoulder = smooth((j - 7) / 8);
-      return [
-        x + t * dx - side * shoulder * drop * 0.57,
-        mix(y, 11.31 + 0.012 * x, drop) + t * dy,
-        z + t * dz - drop * 0.27,
-      ];
-    })
+    rows[0].map((point, j) =>
+      point.map(
+        (x, k) =>
+          mix(x, edge[j][k], drop) + extent * (run - drop) * crown.leading[j][k]
+      )
+    )
   );
   const back = [0, 0.28, 0.68, 1].map((drop) =>
     rows.at(-1).map(([x, y, z], j) => {

@@ -95,7 +95,10 @@ try {
       checkView();
     }
     const point = (mesh, j) => new T.Vector3().fromArray(mesh.p, j * 3);
-    let gap = 0;
+    const normal = (mesh, j) => new T.Vector3().fromArray(mesh.n, j * 3);
+    let gap = 0,
+      normalAngle = 0,
+      cornerAngle = 0;
     for (const side of ["Left", "Right"]) {
       const find = (label) =>
         meshes[model.children.findIndex((o) => o.name === side + " " + label)];
@@ -103,8 +106,25 @@ try {
         lip = find("lip");
       if (cap.source.columns !== lip.source.columns)
         throw Error("Unmatched edge samples");
-      for (let j = 0; j < cap.source.columns; j++)
+      const columns = cap.source.columns;
+      for (let j = 0; j < columns; j++) {
         gap = Math.max(gap, point(cap, j).distanceTo(point(lip, j)));
+        normalAngle = Math.max(
+          normalAngle,
+          T.MathUtils.radToDeg(normal(cap, j).angleTo(normal(lip, j)))
+        );
+      }
+      if (side === "Left") {
+        // The untrimmed lip ends at the junction of the two lower rails.
+        // A vertical step here is visible even if all face normals agree.
+        const end = lip.p.length / 3 - 1;
+        const corner = point(lip, end);
+        cornerAngle = T.MathUtils.radToDeg(
+          point(lip, end - columns)
+            .sub(corner)
+            .angleTo(point(lip, end - 1).sub(corner))
+        );
+      }
       for (const mesh of [cap, lip, find("return")]) {
         const { i, n } = mesh;
         for (let f = 0; f < i.length; f += 3) {
@@ -124,10 +144,14 @@ try {
       panels: panels.length,
       triangles: stats.tris,
       gap,
+      normalAngle,
+      cornerAngle,
     };
   });
   assert.ok(report.panels > 0);
   assert.ok(report.gap < 1e-5);
+  assert.ok(report.normalAngle < 0.01, "Discontinuous front lip normal");
+  assert.ok(report.cornerAngle > 175, "Abrupt turn at left lip");
   console.log(report);
 } finally {
   await browser.close();
