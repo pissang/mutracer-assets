@@ -1,11 +1,10 @@
 # Write a sketch
 
-A sketch is one ES module that builds a Three.js scene in code. The same file:
-
-- opens in the [MuTracer viewer](https://mutracer.meimu-studio.com) as a
-  built-in example, with a camera menu, on-screen controls, click scripts and,
-  for an animated sketch, a timeline;
-- renders stills and videos with [`mutracer-node`](https://github.com/pissang/mutracer/tree/dev/cli).
+A sketch is one ES module that builds a Three.js scene in code. Open it in
+the [MuTracer viewer](https://mutracer.meimu-studio.com) to use its cameras,
+controls, click interactions and animation timeline. Portable sketches also
+render stills and videos with [`mutracer-node`](https://github.com/pissang/mutracer/tree/dev/cli).
+[USD BRep sketches](./usd-brep.md) require the web viewer.
 
 Start from [sketch-template.mjs](./sketch-template.mjs). Its lamp, camera views,
 spinning statue and click-to-drop balls show every part described below.

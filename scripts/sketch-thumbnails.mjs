@@ -12,7 +12,9 @@ if (!ids.length) throw Error('Usage: npm run thumbnails -- <sketch-id>...');
 const sources = resolve(fileURLToPath(new URL('../sources', import.meta.url)));
 const repo = resolve(process.env.MUTRACER_REPO ?? join(sources, '../../mutracer'));
 const { createServer } = await import(pathToFileURL(join(repo, 'node_modules/vite/dist/node/index.js')).href);
-const { launchChrome, delay } = await import(pathToFileURL(join(repo, 'scripts/reference-runtime.mjs')).href);
+const runtime = 'scripts/reference-runtime.mjs';
+const launcher = existsSync(join(repo, 'tests', runtime)) ? join(repo, 'tests', runtime) : join(repo, runtime);
+const { launchChrome, delay } = await import(pathToFileURL(launcher).href);
 
 const types = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const assets = createHttpServer((request, response) => {
