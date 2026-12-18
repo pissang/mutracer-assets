@@ -1,14 +1,16 @@
 # Marble Works
 
-A rotating wheel tips a striped marble onto a spring launcher. Follow it
-through the loops and up a spiral back to the same basket.
+A rotating wheel tips a striped marble onto a spring launcher. Follow the
+marble around the workshop and back into the same basket.
 
 ## View
 
 Use the bottom buttons to switch tracks at the current playback time.
-**Classic** is the original ride. **Skyline** has a taller first loop, and
-**Cyclone** starts with a double loop. In the MuTracer viewer, choose
-**Golden** or **Dusk** independently of the track.
+In the MuTracer viewer, choose **Golden** or **Dusk** lighting for any track.
+
+- **Classic** follows the original vertical loops and spiral climb.
+- **Skyline** takes a 6.9 m vertical loop, crosses the workshop and dives into a 3.3 m loop.
+- **Cyclone** links two helices with back-to-back vertical loops, 5.6 m and 3 m across.
 
 At **1×**, the basket tips at 5 seconds and the spring fires at 7.5 seconds.
 The ride runs in real time and ends with a two-second wide shot.
@@ -26,7 +28,7 @@ Use [marble-works.mjs](./marble-works.mjs) with the CLI. The shot lasts 24.5 sec
 at 60 fps.
 
 ```sh
-mutracer-node still marble-works.mjs --set track=Skyline --set preset=Dusk --t 16.7 --spp 16 --denoise oidn -o spiral.png
+mutracer-node still marble-works.mjs --set track=Skyline --set preset=Dusk --t 16.7 --spp 16 --denoise oidn -o skyline.png
 mutracer-node render marble-works.mjs -o marble-works.mp4
 ```
 

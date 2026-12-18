@@ -8,9 +8,9 @@ export const ui={layout:'bar',theme:'dark',accent:'#f1b260'}
 const styles=['Golden','Dusk']
 // Spring stiffness is tuned to each layout's length and climbing losses.
 const routes=[
- {name:'Classic',turns:1,rx:2.09,rz:2.09,pitch:.23,exit:2.33,lean:0,rise:1.83,spiral:2.89,spring:2700},
- {name:'Skyline',turns:1,rx:2.25,rz:3.45,pitch:.23,exit:2.33,lean:-.76,rise:2.03,spiral:2.1,spring:2950,color:0x1965ce},
- {name:'Cyclone',turns:2,rx:1.59,rz:1.63,pitch:.43,exit:1.4,lean:.34,rise:1.83,spiral:3.5,spring:3800,color:0xff9f0c}
+ {name:'Classic',spring:2700},
+ {name:'Skyline',spring:2800,color:0x1965ce},
+ {name:'Cyclone',spring:7000,color:0xff9f0c}
 ]
 export const controls={
  track:{type:'choice',label:'Track',options:routes.map(route=>route.name),default:routes[0].name},
@@ -582,54 +582,150 @@ export function setup({THREE:T,RAPIER,rng}){
      hero.quaternion.slerpQuaternions(poses[i].q,poses[end].q,f-i)
    }
  }
+ // Control points in the hall's frame, so the aisles and the window line are easy to follow.
+ function skyline({curve,loop,depart}){
+   curve(depart(2.85),[-4.2,17.6,3.8],[.5,17.6,4.6])
+   curve([6,17.6,5.54],[11.5,15,1.25],[11.5,10,1.25])
+   loop(3.45,1.65)
+   curve([13.15,5,1.25],[6.5,2,1.3],[2.2,4,2.1])
+   curve([-2.1,6,2.9],[-1.2,16.2,7.8],[-8.3,16.2,7.8])
+   curve([-12.7,16.2,7.8],[-12.4,8.7,4.2],[-11.1,4.6,2.9])
+   curve([-9.8,.5,1.6],[-6,-4,1.5],[-.5,-4,1.5])
+   loop(1.65,-1.6)
+   curve([5,-5.6,1.5],[9.8,-2,6.6],[9.8,2.7,7.1])
+   curve([9.8,7.4,7.6],[7.9,13.1,3.1],[3.7,13.1,2.4])
+   curve([-.5,13.1,1.7],[-3.6,9.7,2],[-3.6,5.6,3.6])
+   curve([-3.6,1.5,5.2],[-1.2,-1.1,7.7],[1.9,-.2,7.7])
+   curve([5,.7,7.7],[4.7,5.8,6.1],[1.3,6.5,6.5])
+   curve([-2.1,7.2,6.9],[-4.2,6.8,7.4],[-5.8,6.8,7.4])
+ }
+ function cyclone({curve,coil,loop,depart}){
+   curve(depart(2.35),[-6.7,15.6,1.2],[-9.25,15.6,1.8])
+   curve([-11.8,15.6,2.4],[-12.3,13,3.2],[-12.3,10,3.7])
+   curve([-12.3,7,4.2],[-12.3,2,6.667],[-12.3,-1,6.4])
+   coil(-8,-1,4.3,Math.PI,2,6.4,1.6)
+   curve([-12.3,-4.5,1.29],[-9.8,-7.1,1.4],[-5,-7.1,1.4])
+   loop(2.8,-1.8)
+   curve([-2,-8.9,1.4],[.5,-5.1,1.7],[3.5,-5.1,1.7])
+   loop(1.48,1.55)
+   curve([6,-3.55,1.7],[4,1,3.3],[7,1,3.7])
+   curve([10,1,4.1],[12,3.2,4.2],[12,6,4.5])
+   curve([12,8.8,4.8],[11.9,15.5,2.2],[7,15.5,1.7])
+   curve([2.1,15.5,1.2],[1,12,1.1],[1,9,1.4])
+   coil(5,9,4,Math.PI,2,1.4,6.9)
+   curve([1,6,7.23],[-.8,3.3,7.6],[-4.1,3.3,7.6])
+   curve([-7.4,3.3,7.6],[-11.6,2.9,7.4],[-11.6,4.95,7.3])
+   curve([-11.6,6.55,7.22],[-10.55,6.8,7.1],[-9.55,6.8,7.1])
+ }
  function buildTrack(id){
-   const track=group(scene),route=routes[id]
+   const track=group(scene),route=routes[id],classic=id===0
    track.name=route.name
    const paint=route.color?lacquer(route.color):red
-   const pts=seq(53,(_,u)=>at(deckPos,axis,.455+2.075*u)),last=()=>pts.at(-1)
+   const launchLength=2.075
+   const pts=seq(53,(_,u)=>at(deckPos,axis,.455+launchLength*u)),last=()=>pts.at(-1)
    function bend(b,c,d,n=130){
      const bez=new T.CubicBezierCurve3(last(),vec(b),vec(c),vec(d))
      for(let i=1;i<n;i++)pts.push(bez.getPoint(i/(n-1)))
    }
-   bend(at(last(),axis,.92),[2.395,13.22,.918],[2.395,10.69,.907],90)
-   bend([2.395,8.84,.899],[-.66,8.4,.91],[-.66,6.81,.818])
-   bend([-.66,5.22,.726],[.21,4.21,.66],[1.57,4.06,.66],160)
-   const start=pts.length-1
-   for(let i=1;i<=420;i++){
-     const t=tau*i/420
-     const angle=t*route.turns
-     const loop=V(route.rx*sin(angle),-route.pitch*t,route.rz*(1-cos(angle)))
-     pts.push(loop.add(pts[start]))
+   const launchEnd=pts.length-1
+   const loopSide=[],bankWeight=[],loops=[]
+   let start=launchEnd,turn=0,spiral=0
+   if(classic){
+     bend(at(last(),axis,.92),[2.395,13.22,.918],[2.395,10.69,.907],90)
+     bend([2.395,8.84,.899],[-.66,8.4,.91],[-.66,6.81,.818])
+     bend([-.66,5.22,.726],[.21,4.21,.66],[1.57,4.06,.66],160)
+     start=pts.length-1
+     for(let i=1;i<=420;i++){
+       const t=tau*i/420
+       const loop=V(2.09*sin(t),-.23*t,2.09*(1-cos(t)))
+       pts.push(loop.add(pts[start]))
+     }
+     bend(last().clone().add(V(1,-.11,0)),[5.5,2.33,1.39],[5.5,.54,1.76])
+     bend([5.5, -1.28, 2.14],[2.61, -1.98, 2.89],[1.51, -0.5, 2.91])
+     bend([0.69, 0.6, 2.93],[1.16, 1.82, 2.69],[1.28, 3.4, 2.59])
+     bend([1.4, 4.98, 2.49],[1.31, 5.85, 1.94],[1.43, 7.36, 1.94])
+     turn=pts.length-1-start
+     for(let i=1;i<=390;i++){
+       const t=tau*i/390,h=1-cos(t)
+       pts.push(V(1.43+.205*t,7.36+1.83*sin(t),1.94+1.83*h))
+     }
+     bend([2.95, 9.42, 1.94],[2.78, 11.45, 4.41],[0.85, 10.56, 4.84])
+     bend([-1.08, 9.67, 5.27],[-1.55, 6.51, 3.12],[-3.98, 5.64, 2.92])
+     bend([-5.94, 4.63, 2.72],[-6.46, 4.45, 4.33],[-6.44, 6.44, 5.09])
+     bend([-6.42, 8.43, 5.85],[-4.92, 11.14, 6.24],[-3.85, 12.13, 6.47])
+     bend([-2.01, 13.12, 6.7],[0.2, 14.52, 5.24],[2.55, 14.26, 4.48])
+     bend([4.9, 14.0, 3.72],[5.99, 12.43, 2.5],[7.32, 10.52, 1.22])
+     bend([8.65, 8.61, -0.06],[10.41, 7.44, 0.74],[10.41, 5.42, 1.17])
+     spiral=pts.length-1-start
+     for(let i=1;i<=720;i++){
+       const t=3*pi*i/720
+       pts.push(V(7.52+2.89*cos(t),5.42-2.89*sin(t),1.17+.536*t))
+     }
+     bend([4.63, 6.94, 6.505],[5.19, 9.08, 7.34],[3.91, 9.12, 7.34])
+     bend([3.27, 9.14, 7.34],[3.06, 7.92, 6.925],[2.36, 8.06, 6.925])
+     bend([1.58, 8.286, 6.925],[0.853, 8.469, 6.919],[0.2, 8.734, 6.881])
+     bend([-0.45, 8.998, 6.843],[-0.84, 9.25, 6.65],[-1.58, 9.6, 6.48])
+     bend([-2.32,9.95,6.31],at(feed,Z,1.184),at(feed,Z,.738))
+   }else{
+     const point=p=>vec(p).applyAxisAngle(Z,hall.rotation.z)
+     const forward=V()
+     function curve(b,c,d){
+       const handle=point(c),end=point(d)
+       bend(point(b),handle,end,199)
+       forward.subVectors(end,handle).normalize()
+     }
+     // Spread the entry and exit sideways, keeping both tangents level.
+     function loop(radius,offset){
+       const base=last()
+       const across=Z.clone().cross(forward)
+       const steps=3*Math.ceil(tau*radius/.105)
+       const first=pts.length-1
+       const center=at(at(base,Z,radius),across,offset/2)
+       const inward=V(ridge,(front+rear)/2).applyAxisAngle(Z,hall.rotation.z).sub(center)
+       const normal=across.clone().multiplyScalar(Math.sign(across.dot(inward)))
+       loops.push({first,end:first+steps,center,normal,radius})
+       const transition=42
+       for(let k=0;k<=transition;k++){
+         bankWeight[first-k]=bankWeight[first+steps+k]=ease(k/transition)
+       }
+       loopSide[first]=across
+       for(let i=1;i<=steps;i++){
+         const u=i/steps,t=tau*u
+         const p=at(base,forward,radius*sin(t)).addScaledVector(across,offset*ease(u))
+         p.z+=radius*(1-cos(t))
+         pts.push(p)
+         loopSide[pts.length-1]=across
+       }
+     }
+     function coil(x,y,r,angle,laps,z0,z1){
+       for(let i=1;i<=540*laps;i++){
+         const u=i/(540*laps),a=angle+tau*laps*u
+         pts.push(point([x+r*cos(a),y+r*sin(a),z0+(z1-z0)*u]))
+       }
+     }
+     const depart=length=>at(last(),axis,length).applyAxisAngle(Z,-hall.rotation.z)
+     if(id===1)skyline({curve,loop,depart})
+     else cyclone({curve,coil,loop,depart})
+     bend(at(last(),X.clone().applyAxisAngle(Z,hall.rotation.z),id===1?-.97:.97),at(feed,Z,1.84),at(feed,Z,.738))
    }
-   bend(last().clone().add(V(1,-.11,0)),[5.5,route.exit,1.39],[5.5,.54,1.76])
-   bend([5.5, -1.28, 2.14],[2.61, -1.98, 2.89],[1.51, -0.5, 2.91])
-   bend([0.69, 0.6, 2.93],[1.16, 1.82, 2.69],[1.28, 3.4, 2.59])
-   bend([1.4, 4.98, 2.49],[1.31, 5.85, 1.94],[1.43, 7.36, 1.94])
-   const turn=pts.length-1-start
-   for(let i=1;i<=390;i++){
-     const t=tau*i/390,h=1-cos(t)
-     pts.push(V(1.43+.205*t+route.lean*h,7.36+1.83*sin(t),1.94+route.rise*h))
-   }
-   bend([2.95, 9.42, 1.94],[2.78, 11.45, 4.41],[0.85, 10.56, 4.84])
-   bend([-1.08, 9.67, 5.27],[-1.55, 6.51, 3.12],[-3.98, 5.64, 2.92])
-   bend([-5.94, 4.63, 2.72],[-6.46, 4.45, 4.33],[-6.44, 6.44, 5.09])
-   bend([-6.42, 8.43, 5.85],[-4.92, 11.14, 6.24],[-3.85, 12.13, 6.47])
-   bend([-2.01, 13.12, 6.7],[0.2, 14.52, 5.24],[2.55, 14.26, 4.48])
-   bend([4.9, 14.0, 3.72],[5.99, 12.43, 2.5],[7.32, 10.52, 1.22])
-   bend([8.65, 8.61, -0.06],[10.41, 7.44, 0.74],[10.41, 5.42, 1.17])
-   const spiral=pts.length-1-start;for(let i=1;i<=720;i++){const t=3*pi*i/720;pts.push(V(7.52+2.89*cos(t),5.42-route.spiral*sin(t),1.17+.536*t))}
-   bend([4.63, 6.94, 6.505],[5.19, 9.08, 7.34],[3.91, 9.12, 7.34])
-   bend([3.27, 9.14, 7.34],[3.06, 7.92, 6.925],[2.36, 8.06, 6.925])
-   bend([1.58, 8.286, 6.925],[0.853, 8.469, 6.919],[0.2, 8.734, 6.881])
-   bend([-0.45, 8.998, 6.843],[-0.84, 9.25, 6.65],[-1.58, 9.6, 6.48])
-   bend([-2.32,9.95,6.31],at(feed,Z,1.184),at(feed,Z,.738))
    const dist=[0],up=[],side=[],dir=[]
    pts.forEach((p,i)=>{
      if(i)dist.push(dist[i-1]+p.distanceTo(pts[i-1]))
      const d=pts[Math.min(i+1,pts.length-1)].clone().sub(pts[Math.max(0,i-1)]).normalize()
      const j=i-start,k=j-turn-390,s=dist[i]
      let a=Z.clone().cross(d).normalize()
-     if(j<0)a.applyAxisAngle(d,rad*(10*exp(-(((s-3.69)/1.64)**2))*clamp((s-2.075)/1.24)**2-26*exp(-(((s-9.48)/1.13)**2))))
+     // A horizontal cross product flips at the verticals. Project the loop's
+     // axle onto the normal plane instead, so the chassis turns with the rails.
+     if(loopSide[i])a=at(loopSide[i],d,-loopSide[i].dot(d)).normalize()
+     else if(!classic){
+       // Bank into the local turn and level out at the launcher and drop.
+       const before=pts[Math.max(0,i-18)],after=pts[Math.min(i+18,pts.length-1)]
+       const turnIn=V().subVectors(p,before).normalize()
+       const turnOut=V().subVectors(after,p).normalize()
+       const bank=Math.atan(4*turnIn.cross(turnOut).z)*ease((s-launchLength)/1.8)*ease(p.distanceTo(last())/2)
+       if(i>=pts.length-2)a=side[i-1].clone()
+       else a.applyAxisAngle(d,bank*(bankWeight[i]??1))
+     }else if(j<0)a.applyAxisAngle(d,rad*(10*exp(-(((s-3.69)/1.64)**2))*clamp((s-launchLength)/1.24)**2-26*exp(-(((s-9.48)/1.13)**2))))
      else if(j<=420)a=at(Y,d,-d.y).normalize()
      else if(j>=turn&&k<=0)a=at(X,d,-d.x).normalize().negate()
      else{
@@ -652,7 +748,7 @@ export function setup({THREE:T,RAPIER,rng}){
      trackTube(track,thin(pts.map((_,i)=>rail(i,s))),.056,14,runningFriction)
      trackTube(guards,thin(pts.map((p,i)=>at(p,side[i],s*.334))),.028)
    }
-   trackTube(guards,thin(pts.slice(52,start+1).map((p,i)=>at(p,up[i+52],.336))),.029)
+   if(start>launchEnd)trackTube(guards,thin(pts.slice(launchEnd,start+1).map((p,i)=>at(p,up[i+launchEnd],.336))),.029)
    guards.name='Enclosed guide rails'
    for(let i=0,next=0;i<pts.length;i++)if(dist[i]>=next){
      next+=1.6
@@ -661,7 +757,7 @@ export function setup({THREE:T,RAPIER,rng}){
        rod(guards,outer,at(outer,up[i],-H),.021,blue)
        rod(guards,at(outer,up[i],-H),rail(i,sign),.021,blue)
      }
-     if(i>=52&&i<start)ring(guards,pts[i],dir[i],.363,.019,blue)
+     if(i>=launchEnd&&i<start)ring(guards,pts[i],dir[i],.363,.019,blue)
    }
    batch(guards)
    const spine=pts.map((p,i)=>at(p,up[i],-.479))
@@ -676,7 +772,8 @@ export function setup({THREE:T,RAPIER,rng}){
        hub(track,foot.clone().add(V(x,y,.129)),Z,.022,.018,gold)
      hub(track,p,Z,.094,.12,gold)
    }
-   for(const w of [.16,2.19,3.08,4.7,6.25,8.36,10.54,12.49,dist[start]-.35]){
+   const feet=classic?[.16,2.19,3.08,4.7,6.25,8.36,10.54,12.49,dist[start]-.35]:[.16,1.88]
+   for(const w of feet){
      const i=dist.findIndex(x=>x>=w)
      rod(track,at(rail(i,1),up[i],-.088),at(rail(i,-1),up[i],-.088),.11,blue,true)
      support(at(pts[i],up[i],-H-.09))
@@ -695,14 +792,44 @@ export function setup({THREE:T,RAPIER,rng}){
      }
      if(dist.at(-1)-dist[i]<1)ring(track,pts[i],dir[i],.438,.034,red)
    }
-   for(const j of [0,87,333,420,512,625,730,775,936,1131,1296,1420,1544,1610,1710,1830,1960,2080,2190,2300,2420,2530,2670,2770,2900,3030,3170,3270,3380,3490]){
-     const i=j+start,p=spine[i]
-     if(p.z>4.2||j===1131||j===1544){
-       ring(track,pts[i],dir[i],.42,.03,blue)
-       const q=at(pts[i],up[i],j===1131?-.42:.42),a=q.clone().applyAxisAngle(Z,-hall.rotation.z)
-       a.y=Math.round(a.y/rafterStep)*rafterStep;a.z=roofHeight(a.x)
-       rod(track,q,a.applyAxisAngle(Z,hall.rotation.z),.023,iron)
-     }else support(p,j===87?1.06:j===333?-1.06:0)
+   function suspend(i,height){
+     ring(track,pts[i],dir[i],.42,.03,blue)
+     const q=at(pts[i],up[i],height),a=q.clone().applyAxisAngle(Z,-hall.rotation.z)
+     a.y=Math.round(a.y/rafterStep)*rafterStep;a.z=roofHeight(a.x)
+     rod(track,q,a.applyAxisAngle(Z,hall.rotation.z),.023,iron)
+   }
+   if(classic){
+     const mounts=[0,87,333,420,512,625,730,775,936,1131,1296,1420,1544,1610,1710,1830,1960,2080,2190,2300,2420,2530,2670,2770,2900,3030,3170,3270,3380,3490]
+     for(const j of mounts){
+       const i=j+start,p=spine[i]
+       if(p.z>4.2||j===1131||j===1544)suspend(i,j===1131?-.42:.42)
+       else support(p,j===87?1.06:j===333?-1.06:0)
+     }
+   }else{
+     // Hang upper turns from the rafters when a floor column would hit a lower turn.
+     function clear(i,p,sign){
+       for(let j=0;j<pts.length;j+=3){
+         if(Math.abs(dist[i]-dist[j])<1.3)continue
+         const q=pts[j]
+         if((q.z-p.z)*sign>-.55&&(q.x-p.x)**2+(q.y-p.y)**2<.86**2)return false
+       }
+       return true
+     }
+     let next=dist[start]+2
+     for(let i=start;i<pts.length&&dist[i]<dist.at(-1)-1.9;i++){
+       if(dist[i]<next)continue
+       if(loopSide[i]&&up[i].z<-.96&&clear(i,spine[i],1)){
+         suspend(i,-.42)
+         next=dist[i]+3.65
+         continue
+       }
+       if(up[i].z<.6)continue
+       if(spine[i].z<4.2&&clear(i,spine[i],-1))support(spine[i])
+       else if(clear(i,pts[i],1))suspend(i,.42)
+       else if(clear(i,spine[i],-1))support(spine[i])
+       else continue
+       next=dist[i]+3.65
+     }
    }
    batch(track)
    function* simulate(P){
@@ -752,6 +879,12 @@ export function setup({THREE:T,RAPIER,rng}){
      if(index===pts.length-1)return dir[index].clone()
      return dir[index].clone().lerp(dir[index+1],clamp((s-dist[index])/(dist[index+1]-dist[index]))).normalize()
    }
+   // Leave space for the boom when a route reaches the front window bays.
+   const wideAisle=pts.some(p=>p.clone().applyAxisAngle(Z,-hall.rotation.z).y<followFront+3)
+   // Look back into the hall when the first loop runs along the front wall.
+   const frontLoop=loops.length>0&&loops[0].center.clone().applyAxisAngle(Z,-hall.rotation.z).y<0
+   const approachView=frontLoop?V(-.8,4.2,.47):V(0,2.8,.81)
+   const approachScale=frontLoop?1.32:.96
    function follow({pos,velocity},prev){
      const speed=velocity.length(),drive=ease(speed/3)
      let k=0
@@ -802,26 +935,52 @@ export function setup({THREE:T,RAPIER,rng}){
      view.x+=.16*(ridge-local.x)
      view.y+=.105*(followFront-local.y)-.6
      view.z+=.85+1.2*(1-ease(progress/.47))
+     // After the last loop, blend back to the normal chase distance.
+     let scale=1
+     if(loops.length){
+       const remaining=dist[loops.at(-1).end]-dist[k]
+       const mix=ease((remaining+24)/20)
+       const {x,y,z}=approachView
+       view.x+=-.32+mix*(x+.32)
+       view.y+=-.92+mix*(y+.92)
+       view.z*=1.4+mix*(z-1.4)
+       scale=.94+(approachScale-.94)*mix
+     }
      view.normalize()
      if(prev)view.lerp(prev.view,.93).normalize()
      const wide=open*ease((1-progress)/.08)
-     const desired=boom*(1.68+.45*open+.55*wide)
+     const desired=scale*boom*(1.68+.45*open+.55*wide)
      const range=prev?prev.range+.41*(desired-prev.range):desired
      // Trade elevation for horizontal distance under the sloping roof.
      const across=V(view.x,view.y).normalize()
      const ceiling=followCeiling(local.x+range*view.x)-.9
      const lift=Math.min(view.z*range,ceiling-local.z)
      const eye=local.addScaledVector(across,Math.sqrt(range*range-lift*lift))
-     eye.y=Math.max(followFront+.7,eye.y)
+     eye.y=Math.max(wideAisle?front+1.4:followFront+.7,eye.y)
+     if(wideAisle)eye.y=Math.min(18.8,eye.y)
      eye.z=Math.min(eye.z+lift,followCeiling(eye.x)-.9)
      eye.applyAxisAngle(Z,hall.rotation.z)
+     // Look across the loop from the open aisle. Blend by distance along the rail.
+     let framingCenter,framingWeight=0
+     for(const loop of loops){
+       const gap=Math.max(0,dist[loop.first]-dist[k],dist[k]-dist[loop.end])
+       const mix=ease(1-gap/18)
+       if(mix===0)continue
+       const vantage=at(loop.center,loop.normal,loop.radius*3.5+1.6)
+       vantage.z+=1.4
+       eye.lerp(vantage,.9*mix)
+       if(mix>framingWeight){
+         framingCenter=loop.center
+         framingWeight=mix
+       }
+     }
      const lead=forward.multiplyScalar((.10+.22*pace)*drive*ease((boom-1.2)/2))
      if(prev)lead.lerp(prev.lead,.8)
      lead.lerp(catchPoint.sub(pos).multiplyScalar(.58),landing)
      const travel=prev?prev.travel+pos.distanceTo(prev.pos):0
      const fast=ease((speed-6)/14)
      const surge=prev?Math.max(0,fast-prev.fast)*ease((speed-prev.speed)*sampleHz/40):0
-     return {eye,lead,heading,pace,boom,view,range,speed,travel,fast,surge}
+     return {wideAisle,framingCenter,framingWeight,eye,lead,heading,pace,boom,view,range,speed,travel,fast,surge}
    }
    return {track,riding:timeline(simulate(RAPIER),follow)}
  }
@@ -863,7 +1022,8 @@ export function setup({THREE:T,RAPIER,rng}){
    if(i>=0&&frame.shot)return frame.shot
    const {offset,response,bend}=framing(ride,i)
    const smooth=response+(1-response)*.18*bend
-   const radius=sampleHz*(.4+.6*smooth),focusRadius=sampleHz*(.16+.306*smooth)
+   const radius=sampleHz*(frame.wideAisle ? .48+.15*smooth : .4+.6*smooth)
+   const focusRadius=sampleHz*(frame.wideAisle ? .17+.08*smooth : .16+.306*smooth)
    const eye=V(),target=V()
    let weight=0,focusWeight=0
    for(let j=-Math.floor(radius);j<=radius;j++){
@@ -873,11 +1033,14 @@ export function setup({THREE:T,RAPIER,rng}){
      weight+=w
      if(Math.abs(j)<focusRadius){
        const v=1+cos(Math.PI*j/focusRadius)
-       target.addScaledVector(sample.pos,v).addScaledVector(sample.lead,v)
+       const center=sample.framingCenter
+       const pull=center ? .8*sample.framingWeight**6 : 0
+       target.addScaledVector(sample.pos,v*(1-pull)).addScaledVector(sample.lead,v*(1-pull))
+       if(center)target.addScaledVector(center,v*pull)
        focusWeight+=v
      }
    }
-   eye.divideScalar(weight).add(offset).applyAxisAngle(Z,-hall.rotation.z)
+   eye.divideScalar(weight).addScaledVector(offset,frame.wideAisle ? .35 : 1).applyAxisAngle(Z,-hall.rotation.z)
    // Give hanging fixtures a wide berth on the aisle side.
    for(const [x,y,z] of pendants){
      const near=ease(1-Math.abs(eye.x-x)/2.5)*ease(1-Math.abs(eye.y-y)/4)
