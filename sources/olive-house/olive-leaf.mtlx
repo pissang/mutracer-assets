@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<materialx version="1.39" colorspace="lin_rec709">
+  <open_pbr_surface name="Blade" type="surfaceshader">
+    <input name="base_color" type="color3" value="0.14,0.20,0.065"/>
+    <input name="base_diffuse_roughness" type="float" value="0.34"/>
+    <input name="geometry_thin_walled" type="boolean" value="true"/>
+    <input name="specular_ior" type="float" value="1.42"/>
+    <input name="specular_roughness" type="float" value="0.45"/>
+    <input name="subsurface_weight" type="float" value="0.22"/>
+    <input name="subsurface_color" type="color3" value="0.42,0.51,0.108"/>
+    <input name="fuzz_weight" type="float" value="0.085"/>
+    <input name="fuzz_color" type="color3" value="0.66,0.73,0.52"/>
+  </open_pbr_surface>
+  <surfacematerial name="Olive" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="Blade"/>
+  </surfacematerial>
+</materialx>
