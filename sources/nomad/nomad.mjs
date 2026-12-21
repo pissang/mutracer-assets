@@ -1,9 +1,9 @@
 // Nomad · 荒原行者. Metres, Y up. The refinery walks along +X.
 export const output = {
-  size: [1600, 900],
-  spp: 256,
+  size: [1920, 1080],
+  spp: 16,
   denoise: 'oidn',
-  duration: 24,
+  duration: 15,
   fps: 24,
   render: { bounces: 6 },
   display: { toneMapping: 'aces', toneMappingExposure: 0.82 },
@@ -18,10 +18,10 @@ const views = {
 }
 const slider = (label, min, max, value, step, icon) => ({ type: 'number', label, min, max, default: value, step, icon })
 export const controls = {
-  view: { type: 'choice', label: 'View', camera: true, options: Object.keys(views), default: 'Ground' },
+  view: { type: 'choice', label: 'View', camera: true, options: [...Object.keys(views), 'Flight'], default: 'Flight' },
   lift: { ...slider('Hoist', 0, 100, 78, 1), transition: { duration: 1.8, ease: 'inOutSine' } },
-  sun: slider('Sun angle', 5, 65, 24, 1, 'sun'),
-  dust: slider('Dust', 0, 3, 1, 0.05, 'wind'),
+  sun: slider('Sun angle', 5, 65, 18, 1, 'sun'),
+  dust: slider('Dust', 0, 3, 3, 0.05, 'wind'),
 }
 const { sin, cos, PI, hypot, floor, min, max, abs, sqrt } = Math,
   tau = 2 * PI
@@ -46,7 +46,7 @@ function noise(x, y, n = 4096, m = n) {
     v = smooth(y - j)
   return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v)
 }
-// One UV unit is a metre. Nothing in the salt shading is rasterised at setup.
+// The UV stores the fracture profile. World positions keep the grain scale in metres.
 async function halite(load) {
   const scale = (id, frequency) => `
     <multiply name="${id}" type="vector2">
@@ -70,10 +70,10 @@ async function halite(load) {
     </noise3d>`
   const source = `<materialx version="1.39" colorspace="lin_rec709">
   <nodegraph name="NG_Salt">
-    <texcoord name="uv" type="vector2"/>
-    <texcoord name="section" type="vector2">
-      <input name="index" type="integer" value="1"/>
-    </texcoord>
+    <texcoord name="section" type="vector2"/>
+    <extract name="east" type="float"><input name="in" type="vector3" nodename="point"/><input name="index" type="integer" value="0"/></extract>
+    <extract name="north" type="float"><input name="in" type="vector3" nodename="point"/><input name="index" type="integer" value="2"/></extract>
+    <combine2 name="uv" type="vector2"><input name="in1" type="float" nodename="east"/><input name="in2" type="float" nodename="north"/></combine2>
     <extract name="gap" type="float">
       <input name="in" type="vector2" nodename="section"/>
       <input name="index" type="integer" value="0"/>
@@ -852,7 +852,7 @@ export async function setup({ THREE: T, rng, load }) {
   ].map(([s, f], i) => runningGear(W, M, scene, s, f, i))
   W.build()
   rigs.set(scene, (t, state) => {
-    const u = 1 - abs((2 * t) / output.duration - 1),
+    const u = clamp(t / output.duration),
       advance = 4 * smooth(u),
       heave = 0.12 * sin(u * 4 * PI)
     body.position.set(advance, heave, 0)
@@ -861,16 +861,50 @@ export async function setup({ THREE: T, rng, load }) {
   })
   return { scene, camera }
 }
-export function frame({ scene, camera, t, state }) {
-  const [eye, aim, fov] = Object.values(views)[state.view]
-  camera.position.set(...eye)
-  camera.lookAt(...aim)
-  camera.fov = fov
+// Position, gimbal target, bank in degrees. One continuous cubic B-spline.
+const path = [
+  [-33, 0.44, 26, -22, 1.45, 10, 0],
+  [-26, 0.56, 22, -18, 1.45, 11, 0],
+  [-18, 0.92, 18.4, -14, 1.64, 11, -2],
+  [-10, 1.6, 18, -6, 2.5, 4, -3],
+  [-1, 3.8, 19, 2, 7, 4, -1],
+  [9, 8.5, 20, 13, 13.8, 7, 1],
+  [18, 14, 23, 18, 17.6, 8, 3],
+  [24, 18, 29, 15, 15, 5, 4],
+  [26, 17.5, 39, 7, 10.7, 1, 2],
+  [27, 15, 42, 5, 11, 0, 0.6],
+  [30, 12.5, 40, 5, 12.25, 0, 0],
+  [34, 10, 38, 5, 11.95, 0, 0],
+  [38, 8, 36, 5, 11.95, 0, 0],
+]
+function flight(t) {
+  const segments = path.length - 3
+  const k = segments * clamp(t / output.duration)
+  const i = Math.min(segments - 1, Math.floor(k)),
+    u = k - i,
+    v = 1 - u
+  const weights = [v ** 3, 4 - 6 * u * u + 3 * u ** 3, 4 - 6 * v * v + 3 * v ** 3, u ** 3]
+  return path[i].map((_, j) => weights.reduce((sum, w, n) => sum + w * path[i + n][j], 0) / 6)
+}
+export function frame({ scene, camera, t = 0, state }) {
+  const fixed = Object.values(views)[state.view]
+  if (fixed) {
+    const [eye, aim, fov] = fixed
+    camera.position.set(...eye)
+    camera.lookAt(...aim)
+    camera.fov = fov
+  } else {
+    const [x, y, z, tx, ty, tz, bank] = flight(t)
+    camera.position.set(x, y, z)
+    camera.lookAt(tx, ty, tz)
+    camera.rotateZ((bank * PI) / 180)
+    camera.fov = 53.5
+  }
   camera.updateProjectionMatrix()
   const sun = scene.getObjectByName('Sun')
   sun.position.set(-0.99, Math.tan((state.sun * PI) / 180), 0.125)
   const [haze, wind, plume] = scene.userData.mutracerVolumes
-  haze.density = 0.00168 * state.dust
+  haze.density = 0.0045 * state.dust
   plume.density = 0.024 * state.dust
   wind.density = 0.058 * state.dust
   rigs.get(scene)(t, state)
@@ -1283,21 +1317,19 @@ function saltCell(seed, neighbours, bounds) {
 
 function saltLake(T, parent, material) {
   const xyz = [],
-    uv = [],
     profile = [],
     indices = []
   const vertex = (x, y, z, gap) => {
-    uv.push(x, z)
     profile.push(gap, 0)
     xyz.push(x, y, z)
     return xyz.length / 3 - 1
   }
   const pitch = 1.21,
-    nx = 45,
-    nz = 42
-  const left = -29,
+    nx = 83,
+    nz = 80
+  const left = -29 - 19 * pitch,
     right = left + nx * pitch,
-    back = -18,
+    back = -18 - 19 * pitch,
     front = back + nz * pitch
   const rectangle = (l, r, b, f) => [
     [l, b],
@@ -1318,11 +1350,11 @@ function saltLake(T, parent, material) {
   }
   const seeds = Array.from({ length: nx }, (_, i) =>
     Array.from({ length: nz }, (_, j) => [
-      left + (i + 0.12 + 0.76 * noise(i - 36, j)) * pitch,
-      back + (j + 0.12 + 0.76 * noise(j + 41, i - 5)) * pitch,
+      left + (i + 0.12 + 0.76 * noise(i - 55, j - 19)) * pitch,
+      back + (j + 0.12 + 0.76 * noise(j + 22, i - 24)) * pitch,
     ])
   )
-  const fade = (x, z) => smooth(clamp(min(x - left, right - x, z - back, front - z) / 3))
+  const fade = (x, z) => smooth(clamp((44 - hypot(x + 1, z - 4) + 7 * (noise(x * 0.09, z * 0.09) - 0.5)) / 19))
   const pan = (x, z) => 0.003 + 0.012 * (noise(x * 2, z * 2) - 0.5) + 0.008 * (noise(x * 9, z * 9) - 0.5)
   const warp = (x, z) =>
     0.136 * (noise(x * 1.35, z * 1.35) - 0.5) + 0.026 * (noise(x * 7, z * 7) - 0.5) + 0.006 * (noise(x * 26, z * 26) - 0.5)
@@ -1383,7 +1415,7 @@ function saltLake(T, parent, material) {
               b = mix(v, cz, r)
             const level = fade(a, b)
             const y = pan(a, b) + rise * (rise < 0 ? 1 : heave) + 0.008 * (noise(a * 31, b * 31) - 0.5)
-            vertex(a, y * level, b, mix(1, t, level))
+            vertex(a, y * level, b, mix(0.18, t, level))
           }
         }
       }
@@ -1405,8 +1437,7 @@ function saltLake(T, parent, material) {
     }
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geometry.setAttribute('uv1', new T.Float32BufferAttribute(profile, 2))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(profile, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const mesh = new T.Mesh(geometry, material)
