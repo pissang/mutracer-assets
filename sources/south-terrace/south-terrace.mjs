@@ -5,26 +5,33 @@ export const output = {
   spp: 256,
   denoise: 'oidn',
   render: { bounces: 10 },
-  display: { toneMapping: 'agx', toneMappingExposure: 2.7, agxContrast: 1.32 },
+  display: {
+    toneMapping: 'agx', toneMappingExposure: 4.95, agxContrast: 1.1,
+    contrast: 0.98, saturation: 0.93, temperature: 0.083, tint: 0.015, vignette: 0.12,
+  },
 }
+// 36 × 24 mm equivalent at the default 3:2 aspect ratio.
+const verticalFov = (mm) => 2 * Math.atan(12 / mm) * 180 / Math.PI
 // [eye x, height, eye y, target x, height, target y, vertical FOV, focus distance, f-stop]
 const views = {
-  Living: [9560, 1.42, 9900, 12330, 0.72, 6050, 37, 3.5, 2.8],
-  Room: [9500, 1.16, 9750, 12900, 1.16, 5250, 46, 4.1, 4],
+  Living: [10095, 1.03, 8530, 12060, 0.637, 5690, verticalFov(42), 2.33, 4.5],
+  Room: [10250, 1.31, 9680, 12440, 1.02, 5480, verticalFov(24), 4.1, 6.3],
   Study: [9620, 1.22, 6700, 14600, 1.22, 7250, 54],
   Dining: [12380, 1.24, 9150, 10350, 1.24, 12300, 54],
   Kitchen: [13560, 1.26, 9250, 14020, 1.26, 13000, 56],
   Travertine: [12150, 1.18, 9500, 9750, 1.18, 6000, 54],
   Library: [13330, 1.24, 9050, 14900, 1.24, 5300, 52],
   Entry: [9260, 1.22, 9900, 13500, 1.22, 7150, 58],
-  Detail: [10120, 1.16, 7910, 11300, 0.49, 6990, 30, 1.58, 4.5],
+  Detail: [10120, 1.08, 7980, 11300, 0.555, 6990, 31, 1.65, 4],
+  Sofa: [10090, 1.29, 9460, 12610, 0.81, 5690, verticalFov(28), 3.72, 6.3],
+  Desk: [13735, 1.25, 8750, 11580, 0.87, 5640, verticalFov(36), 3.16, 4.5],
 }
 export const ui = { layout: 'bar', theme: 'dark', accent: '#e0b17c' }
 export const controls = {
   view: { type: 'choice', label: 'View', camera: true, options: Object.keys(views), default: 'Living' },
   dusk: { type: 'toggle', label: 'Dusk', icon: 'moon', default: false, transition: { duration: 0.6 } },
   lights: { type: 'toggle', label: 'Lights', icon: 'lightbulb', default: false, transition: { duration: 0.35 } },
-  curtain: { type: 'number', label: 'Curtain', min: 0, max: 1, step: 0.05, default: 0.32 },
+  curtain: { type: 'number', label: 'Curtain', min: 0, max: 1, step: 0.05, default: 0.05 },
 }
 const X = (x) => (x - 9000) / 1000
 const Z = (y) => (4600 - y) / 1000
@@ -171,6 +178,27 @@ function patterns(T) {
       - (a < 0 ? 24 : 0) - (b < 0 ? 45 : 0) - (Math.min(Math.abs(a), Math.abs(b)) < 0.009 ? 29 : 0)
     return [c, c - 10, c - 26]
   })
+  // Iron inclusions and a runnier glaze where the clay has throwing rings.
+  tile('ash', 512, 256, (u, v, x, y) => {
+    const t = v + 0.003 * noise(u, v, 3, 4, 8)
+    const ring = noise(u, t, 2, 67, 41), pool = noise(u, v, 7, 4, 16) + 0.45 * noise(u, v, 30, 8, 3)
+    const iron = Math.max(0, hash(x, y, 2) - 0.982) * 5700
+    const grain = hash(x, y, 65) - 0.5
+    const c = 171 + 9 * ring + 12 * pool + 27 * grain - iron
+    return [c + 12, c - 9, c - 41 - pool * 4, 0.14 * ring + grain * 0.15 - iron * 0.002]
+  }, 0.45)
+  tile('wool', 256, 512, (u, v, x, y) => {
+    const yarn = 14 * noise(u, v, 72, 3, 32) + 32 * (hash(x, y, 23) - 0.5)
+    const edge = Math.abs(v - 0.5) * 2
+    const border = edge > 0.925 || (edge > 0.85 && edge < 0.89) || (edge > 0.826 && edge < 0.833)
+    const c = (border ? 207 : 139) + yarn + noise(u, v, 3, 62, 19) * 5
+    return [c + 18, c - 1, c - (border ? 23 : 28)]
+  })
+  tile('peel', 256, 128, (u, v, x, y) => {
+    const pore = Math.max(0, noise(u, v, 85, 43, 38) - 0.28)
+    const c = 232 + 9 * noise(u, v, 6, 4, 37) - 13 * pore
+    return [c + 15, c, c - 17, 0.04 * hash(x, y, 54) - 0.15 * pore]
+  }, 1.1)
   printedPatterns(tile)
   return maps
 }
@@ -195,6 +223,36 @@ function printedPatterns(tile) {
     const line = Math.floor(y / 6)
     return y > 334 && y < 480 && y % 6 < 2 && Math.abs(u - 0.5) > 0.024 &&
       hash(Math.floor(x / 4), line, 10) > 0.19 ? [101, 97, 92] : paper
+  })
+  // The two books on the table are close enough for continuous strokes.
+  // Stroke coordinates in a 4 × 8 grid, with spaces separating strokes.
+  const oval = '103041473818070110'
+  const strokes = {
+    A: '082048 1636', D: '000828374645444342312000', E: '40000848 0434',
+    G: '41100206082837464424', H: '0008 0444 4048', I: '2028', L: '000848',
+    M: '0800244048', N: '08004840', O: oval, Q: oval + '2649', R: '08003041433404 2448',
+    S: '412010010314344547382808', T: '0040 2028', U: '00071828384740',
+  }
+  const letters = Object.fromEntries(Object.entries(strokes).map(([letter, path]) => [
+    letter, path.split(' ').flatMap(p => {
+      const segments = []
+      for (let i = 0; i + 3 < p.length; i += 2)
+        segments.push([+p[i], +p[i + 1], p[i + 2] - p[i], p[i + 3] - p[i + 1]])
+      return segments
+    }),
+  ]))
+  tile('jackets', 192, 768, (u, v) => {
+    const light = u >= 0.5, title = light ? 'QUIET HOUSES' : 'LIGHT AND ROOM'
+    const x = (v - 0.082) * 123, y = 4 + (0.5 - (u * 2 % 1)) * 21
+    const index = Math.floor(x / 7), lx = x - 7 * index - 1
+    let d = Math.abs(x - 103) + Math.abs(y - 4) - 2.3
+    for (const [a, b, dx, dy] of letters[title[index]] ?? []) {
+      const t = Math.min(1, Math.max(0, ((lx - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)))
+      d = Math.min(d, Math.hypot(lx - a - dx * t, y - b - dy * t))
+    }
+    const ink = Math.min(1, Math.max(0, (0.64 - d) * 4))
+    const c = light ? 234 - ink * 183 : 55 + ink * 169
+    return [c, c - 4, c - 12]
   })
   // Three by five letterforms keep book titles independent of system fonts.
   const glyphs = [0x2bed,0x6bae,0x3923,0x6b6e,0x79a7,0x79a4,0x396b,0x5bed,0x7497,0x124a,0x5bad,0x4927,0x5fed,
@@ -286,22 +344,26 @@ async function materials(T, load) {
   make('travertine', 0xeef0ee, 0.5, { map: image('travertine', 1.9, 1.9), normal: image('travertine-n', 1.9, 1.9), strength: 0.45 })
   make('tile', 0xd3dae4, 0.35, { map: image('tile', 1.2, 2.4) })
   make('marble', 0xffffff, 0.18, { map: image('marble', 2.3, 2.3) })
-  make('boucle', 0xe4e7ea, 0.95, { map: loop, normal: loopN, strength: 1 }, cloth([0.93, 0.88, 0.8]))
+  for (const [name, color] of [['boucle', 0xe4e7ea], ['diningBoucle', 0xf3eadd]])
+    make(name, color, 0.95, { map: loop, normal: loopN, strength: 1 }, cloth([0.93, 0.88, 0.8]))
   make('bark', 0x8d7a66, 0.95, { map: loop, normal: loopN }, cloth([0.6, 0.5, 0.4]))
   for (const [name, color] of Object.entries({ ivory: 0xefe6d6, sand: 0xc9b495, rust: 0x935d47, olive: 0x77755a, slate: 0x6d6f70 }))
     make(name, color, 0.92, { map: weave, normal: weaveN, strength: 0.8, side: T.DoubleSide }, cloth([0.8, 0.75, 0.68]))
-  make('throw', 0xb98a62, 0.95, { map: weave, normal: weaveN, side: T.DoubleSide }, cloth([0.85, 0.7, 0.55]))
+  make('throw', 0xfff8f2, 0.95, { map: image('wool', 0.5, 1), normal: weaveN, side: T.DoubleSide }, cloth([0.85, 0.7, 0.55]))
   make('leather', 0x7d4a2e, 0.43, { map: image('leather', 0.62, 0.62), normal: image('leather-n', 0.16, 0.16), strength: 0.35 })
   make('rug', 0xb9c0c8, 1, { map: image('rug', 2.885, 3.975), normal: loopN, strength: 1.1 }, cloth([0.85, 0.82, 0.78]))
   make('art', 0xffffff, 0.8, { side: T.DoubleSide, map: image('art', 1, 1), normal: weaveN, strength: 0.35 })
+  make('jackets', 0xffffff, 0.68, { map: image('jackets', 1, 1) })
   make('spines', 0xffffff, 0.55, { map: image('spines', 1, 1) })
   for (const [name, color] of [['mandarin', 0xf89521], ['tangerine', 0xe5700e]])
-    make(name, color, 0.52, { normal: image('leather-n', 0.08, 0.08), strength: 1.3 })
-  make('ink', 0x2e322e, 0.52)
+    make(name, color, 0.42, { map: image('peel', 1, 1), normal: image('peel-n', 1, 1) })
+  const glaze = { map: image('ash', 0.6, 0.4), normal: image('ash-n', 0.6, 0.4), clearcoat: 0.25, clearcoatRoughness: 0.23 }
+  make('ashGlaze', 0xfff4ed, 0.37, glaze)
+  make('ironGlaze', 0xb4aa91, 0.42, glaze)
   make('celadon', 0x9ead9d, 0.27, { clearcoat: 0.45 })
   make('satin', 0xeac69a, 0.24, { metalness: 1, side: T.DoubleSide })
-  make('oliveLeaf', 0x495523, 0.52, { side: T.DoubleSide })
-  make('silverLeaf', 0x82905f, 0.65, { side: T.DoubleSide })
+  make('oliveLeaf', 0x596636, 0.87, { specularIntensity: 0.07, side: T.DoubleSide })
+  make('silverLeaf', 0x80895b, 0.9, { specularIntensity: 0.06, side: T.DoubleSide })
   make('coffee', 0x2a150a, 0.08)
   make('tissue', 0xf4f4f2, 0.9, { side: T.DoubleSide })
   make('felt', 0x565b60, 0.95, { map: weave, normal: loopN })
@@ -328,10 +390,11 @@ async function materials(T, load) {
   make('lemon', 0xe2b01c, 0.4, { normal: image('leather-n', 0.1, 0.1), strength: 0.3 })
   make('glass', 0xffffff, 0, { transmission: 1, ior: 1.5, side: T.DoubleSide }, { thinWalled: true })
   make('smoke', 0x9a8f85, 0, { transmission: 1, ior: 1.5, side: T.DoubleSide }, { thinWalled: true })
+  make('water', 0xfafefc, 0.018, { transmission: 1, ior: 1.333 })
   make('crystal', 0xffffff, 0, { transmission: 1, ior: 1.5 })
   make('bottle', 0x24301c, 0.06, { transmission: 0.25, ior: 1.5 })
   make('sheer', 0xfffaf0, 0.7, { transmission: 0.62, transparent: true, opacity: 0.62, side: T.DoubleSide }, { thinWalled: true })
-  make('lawn', 0x54583f, 1)
+  make('lawn', 0x565e44, 1, { specularIntensity: 0 })
   const glow = (name, color) => make(name, 0x000000, 1, { emissive: new T.Color(color), emissiveIntensity: 0 })
   make('shade', 0xe9dfcc, 0.95, { map: weave, normal: weaveN, side: T.DoubleSide, emissive: 0xffd2a0, emissiveIntensity: 0 })
   glow('cove', 0xffe4c6)
@@ -339,11 +402,12 @@ async function materials(T, load) {
   glow('lens', 0xffe6c8)
   glow('opal', 0xffdcb4)
   await Promise.all([
+    ...[all.ashGlaze, all.ironGlaze].map(m => finish(load, m, [94, 270])),
     finish(load, all.oak, [8, 230]), finish(load, all.walnut, [10, 260]),
     finish(load, all.travertine, [60, 174]), finish(load, all.leather, [154, 154]),
     finish(load, all.tile, [84, 84], 0.035), finish(load, all.marble, [54, 54]),
     finish(load, all.plaster, [185, 185], 0.14), finish(load, all.celadon, [200, 200], 0.08),
-    ...[all.stoneware, all.ink, all.charcoal, all.clay].map(m => finish(load, m, [440, 440], 0.34)),
+    ...[all.stoneware, all.charcoal, all.clay].map(m => finish(load, m, [440, 440], 0.34)),
     ...[all.satin, all.black, all.bronze, all.brass].map(m => finish(load, m, [44, 340])),
   ])
   return all
@@ -611,6 +675,7 @@ function studio(T, scene, m, rng) {
   Object.assign(kit, { slab, add, box, plan, part, lathe, rod, tube, sheet, spot, downlight, drape, rounded })
   kit.vase = (mat, x, y, z, s, profile) => {
     const v = lathe('Vessel', mat, x, y, z, profile ?? [[0, 0], [0.06, 0], [0.072, 0.01], [0.12, 0.1], [0.125, 0.16], [0.09, 0.235], [0.045, 0.27], [0.04, 0.3], [0.046, 0.318], [0.038, 0.316], [0.034, 0.29], [0.08, 0.2], [0.09, 0.1], [0, 0.03]])
+    shapePot(v, x + z)
     v.scale.setScalar(s)
     return v
   }
@@ -828,6 +893,11 @@ function terrace({ T, room, plan, add, box, drape, sheers, part, vase, plant, la
     for (const [h, t] of [[0.01, 0.07], [2.335, 0.055]]) plan('Sash rail', 'bronze', x, y - 22, x + pane, y + 22, h, h + t, { r: 0.003 })
     add('Door glass', new T.PlaneGeometry(pane / 1000, 2.3), 'glass', X(x + pane / 2), 1.2, Z(y))
   }
+  for (const x of [11224, 13418]) {
+    for (const h of [0.91, 1.14])
+      plan('Pull bracket', 'bronze', x - 10, 4296, x + 10, 4355, h, h + 0.018, { r: 0.003 })
+    plan('Door pull', 'bronze', x - 9, 4347, x + 9, 4367, 0.89, 1.178, { r: 0.006, n: 3 })
+  }
   for (const h of [0, 2.385]) plan('Door track', 'bronze', 9721, 4240, 14921, 4370, h - 0.004, h + 0.012, { r: 0.002 })
   // Balustrade.
   add('Balustrade glass', new T.PlaneGeometry(6.7, 1), 'glass', X(12371), 0.53, Z(2460))
@@ -877,7 +947,7 @@ function living(kit) {
   box('Television', 'screen', X(9118), 1.27, Z(6795), 0.028, 0.955, 1.672, { r: 0.004 })
   box('Bezel', 'black', X(9112), 1.27, Z(6795), 0.028, 0.963, 1.68, { r: 0.005 })
   box('Soundbar', 'charcoal', X(9210), 0.532, Z(6795), 0.1, 0.062, 1.05, { r: 0.02, n: 4 })
-  vase('clay', X(9270), 0.5, Z(8560), 1.15)
+  vase('ironGlaze', X(9270), 0.5, Z(8560), 1.15)
   vase('stoneware', X(9250), 0.5, Z(8310), 0.72, [[0, 0], [0.09, 0], [0.13, 0.05], [0.14, 0.11], [0.1, 0.17], [0.03, 0.19], [0.028, 0.205], [0.02, 0.2], [0.02, 0.18], [0, 0.17]])
   stack(X(9265), 0.5, Z(5180), 1.62, [[0.31, 0.24, 0.032, 'sand'], [0.29, 0.22, 0.026, 'charcoal'], [0.25, 0.19, 0.022, 'paper']])
 
@@ -947,7 +1017,7 @@ function living(kit) {
     })
   seat(12637, 7382, west, [['ivory', -0.27, 0.1, 0.5, 0.49, { roll: 0.05 }], ['stripe', 0.17, -0.12, 0.46, 0.45, { roll: -0.07, seed: 3 }]])
   seat(12637, 5870, west, [['denim', -0.3, 0.08, 0.5, 0.48, { roll: -0.04, seed: 5 }], ['ivory', 0.18, -0.12, 0.48, 0.47, { roll: 0.06, seed: 8 }]])
-  seat(11615, 5465, Math.PI, [['sand', 0.02, -0.1, 0.5, 0.48, { roll: 0.05, seed: 11 }], ['olive', 0.25, 0.12, 0.6, 0.34, { roll: -0.03, lift: 0.02, seed: 14 }]])
+  seat(11615, 5465, Math.PI, [['sand', 0.02, -0.1, 0.5, 0.48, { roll: 0.05, seed: 11 }], ['olive', 0.25, 0.12, 0.6, 0.34, { roll: -0.03, lift: 0.028, seed: 14 }]])
   // Woven throw laid over the back, down the seat and off the front edge.
   group('Throw', X(11615), 0, Z(5465), Math.PI, () => {
     const curve = new T.CatmullRomCurve3(full.map(([d, h]) => new T.Vector3(d, h, 0)), true).getSpacedPoints(400)
@@ -958,15 +1028,23 @@ function living(kit) {
       const y = (path[i - 1].y + path[i + 1].y) / 2, x = (path[i - 1].x + path[i + 1].x) / 2
       if (path[i].x > 0.4 && path[i].x < 0.64 && y > path[i].y) path[i].set(x, y, 0)
     }
-    const line = new T.CatmullRomCurve3(path), long = line.getLength(), wide = 0.5, p = new T.Vector3(), t = new T.Vector3()
-    sheet('Woven throw', 'throw', 110, 190, (u, v) => {
+    const line = new T.CatmullRomCurve3(path), wide = 0.5, p = new T.Vector3(), t = new T.Vector3()
+    const drape = (u, v) => {
       line.getPointAt(v, p)
       line.getTangentAt(v, t)
-      const hang = Math.max(0, 1 - v / 0.24), a = u * wide, skew = 0.05 * v + 0.012 * Math.sin(v * 8)
+      const hang = Math.max(0, 1 - v / 0.24), a = u * wide, skew = 0.1 * v + 0.018 * Math.sin(v * 8)
       const fold = Math.sin(a * 46 + 1.4 * Math.sin(v * 5)) * 0.6 + Math.sin(a * 91 + v * 7) * 0.4
-      const off = 0.007 + (0.0045 + 0.012 * hang + 0.012 * Math.max(0, Math.sin(v * 21 + a * 6)) ** 3 * Math.sin(Math.PI * u)) * (1 + fold) + 0.002 * Math.sin(v * 60 + a * 25) * Math.sin(a * 33)
-      return [0.02 + a * (1 - 0.06 * hang) + skew, p.y + t.x * off, 0.4075 - (p.x - t.y * off), a, v * long]
-    })
+      const off = 0.008 + (0.009 + 0.022 * hang + 0.012 * Math.max(0, Math.sin(v * 21 + a * 6)) ** 3 * Math.sin(Math.PI * u)) * (1 + fold) + 0.002 * Math.sin(v * 60 + a * 25) * Math.sin(a * 33)
+      const hem = hang ** 2 * (0.058 * (u - 0.5) + 0.014 * Math.sin(a * 16))
+      return [-0.06 + a * (1 - 0.06 * hang) + skew, p.y + t.x * off + hem, 0.4075 - (p.x - t.y * off), a, v]
+    }
+    sheet('Woven throw', 'throw', 110, 190, drape)
+    for (let i = 0; i < 56; i++) {
+      const [x, y, z] = drape((i + 0.5) / 56, 0)
+      const dx = 0.009 * Math.sin(0.6 * i), drop = 0.046 + 0.018 * hash(i, 0, 18)
+      tube('Knotted fringe', 'sand', [[x, y + 0.002, z], [x + dx, y - 0.019, z + 0.004],
+        [x + dx * 1.4, y - drop, z + 0.005 * Math.sin(i)]], 0.0024, 7)
+    }
   })
 
   // Paired tables with clearance between the two rounded ends.
@@ -974,14 +1052,18 @@ function living(kit) {
   part('coffee1', 'walnut', X(11262), 0.014, Z(6518), -0.05)
   fruitDish(kit)
   reading(kit)
-  cutting(kit, X(11356), 0.374, Z(6980))
-  group('Votive', X(11470), 0.374, Z(7100), 0, () => {
+  cutting(kit, X(11394), 0.374, Z(7039))
+  group('Votive', X(9260), 0.5, Z(5430), 0, () => {
     lathe('Candle holder', 'porcelain', 0, 0, 0, [[0, 0], [0.036, 0], [0.038, 0.003], [0.038, 0.074], [0.035, 0.074], [0.034, 0.008], [0, 0.008]], false)
     lathe('Wax', 'paper', 0, 0, 0, [[0.035, 0.055], [0.032, 0.053], [0.018, 0.052], [0, 0.048]], false)
     tube('Wick', 'charcoal', [[0, 0.047, 0], [0, 0.055, 0], [-0.002, 0.059, 0]], 0.0013, 8)
     lathe('Plated foot', 'satin', 0, 0, 0, [[0.037, 0], [0.0385, 0.002], [0.0385, 0.009], [0.037, 0.01]], false)
   })
   lathe('Tumbler', 'crystal', X(11390), 0.302, Z(6370), [[0, 0.001], [0.029, 0.001], [0.03, 0], [0.032, 0.002], [0.036, 0.09], [0.0345, 0.09], [0.03, 0.012], [0.029, 0.01], [0, 0.009]], false)
+  lathe('Water', 'water', X(11390), 0.302, Z(6370), [
+    [0, 0.0092], [0.0289, 0.0102], [0.0299, 0.012], [0.0315, 0.04],
+    [0.0314, 0.0402], [0.03, 0.039], [0.026, 0.0388], [0, 0.0388],
+  ], false)
   part('pouf', 'bark', X(11265), 0.18, Z(8245))
   part('bolster', 'leather', X(10880), 0.42, Z(8245))
   // Welted seams, and a magazine left open on the ottoman.
@@ -1000,7 +1082,7 @@ function living(kit) {
   })
   lathe('Coaster', 'leather', X(11390), 0.299, Z(6370), [[0, 0], [0.05, 0], [0.051, 0.003], [0, 0.003]], false)
   tissueCase(kit)
-  group('Remote control', X(11412), 0.299, Z(6588), 0.43, () => {
+  group('Remote control', X(11372), 0.299, Z(6630), -0.58, () => {
     box('Remote', 'black', 0, 0.0085, 0, 0.042, 0.017, 0.165, { r: 0.006, n: 3 })
     add('Navigation ring', new T.TorusGeometry(0.013, 0.002, 8, 36).rotateX(-Math.PI / 2), 'steel', 0, 0.0174, -0.035)
     add('Select', new T.CylinderGeometry(0.009, 0.009, 0.002, 32), 'bronze', 0, 0.018, -0.035)
@@ -1040,51 +1122,87 @@ function living(kit) {
   // Oak and sling lounge chair, turned towards the sofa.
   group('Lounge chair', X(9870), 0.016, Z(5760), 0.86, () => {
     for (const s of [-1, 1]) part('loungeSide', 'walnut', s * 0.335, 0.283, 0.02, Math.PI / 2)
-    for (const [y, z] of [[0.22, 0.24], [0.17, -0.22], [0.52, -0.29]]) rod('Cross rail', 'walnut', [-0.33, y, z], [0.33, y, z], 0.013)
+    for (const [y, z] of [[0.3, 0.38], [0.206, -0.34], [0.49, -0.302]])
+      rod('Cross rail', 'walnut', [-0.335, y, z], [0.335, y, z], 0.018)
+    for (const x of [-0.245, 0.245])
+      rod('Seat support', 'walnut', [x, 0.218, -0.34], [x, 0.312, 0.38], 0.018)
     part('loungeSeat', 'leather', 0, 0.34, 0.05).rotation.x = -0.13
     part('loungeBack', 'leather', 0, 0.63, -0.265).rotation.x = -0.3
   })
 }
 
-// A clipping in a wheel-thrown bottle. The branches begin inside its neck.
+// A wheel-thrown wall varies slightly in radius. Keep the foot on the table.
+function shapePot(mesh, phase) {
+  const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z)
+    const k = 1 + 0.013 * Math.sin(2 * a + phase + 7 * y) + 0.006 * Math.cos(3 * a - 22 * y)
+      + 0.005 * Math.sin(490 * y + 0.8 * Math.sin(76 * y) + 0.3 * Math.cos(a))
+    p.setXYZ(i, x * k + 0.013 * y, y * (1 + 0.004 * Math.sin(a + phase)), z * k)
+    uv.setY(i, y)
+  }
+  g.computeVertexNormals()
+  // Smooth across the lathe's duplicated UV seam.
+  const n = g.attributes.normal, stride = g.parameters.points.length
+  for (let i = 0; i < stride; i++) {
+    const j = n.count - stride + i
+    const x = n.getX(i) + n.getX(j), y = n.getY(i) + n.getY(j), z = n.getZ(i) + n.getZ(j)
+    const l = Math.hypot(x, y, z) || 1
+    n.setXYZ(i, x / l, y / l, z / l)
+    n.copyAt(j, n, i)
+  }
+}
+
 function cutting({ T, group, sheet, tube, lathe, rod }, x, h, z) {
-  group('Olive cutting', x, h, z, 0, () => {
-    const body = lathe('Thrown vase', 'ink', 0, 0, 0, [
-      [0, 0.004], [0.039, 0.004], [0.04, 0], [0.046, 0], [0.047, 0.005],
-      [0.062, 0.027], [0.071, 0.07], [0.068, 0.104], [0.056, 0.13],
-      [0.026, 0.158], [0.021, 0.178], [0.022, 0.19], [0.019, 0.191], [0.017, 0.17], [0, 0.123],
-    ])
+  group('Olive cutting', x, h, z, 0.63, () => {
+    const body = lathe('Pitcher', 'ashGlaze', 0, 0, 0, [
+      [0, 0.004], [0.044, 0.004], [0.048, 0.001], [0.052, 0.001], [0.055, 0.006],
+      [0.07, 0.04], [0.081, 0.085], [0.079, 0.115], [0.068, 0.137], [0.042, 0.157],
+      [0.031, 0.176], [0.029, 0.208], [0.031, 0.218], [0.035, 0.222], [0.035, 0.226],
+      [0.032, 0.228], [0.028, 0.226], [0.025, 0.218], [0.024, 0.205], [0.026, 0.174],
+      [0.037, 0.152], [0.069, 0.122], [0.074, 0.086], [0.062, 0.032], [0.045, 0.014], [0, 0.014],
+    ], true, 96)
     const p = body.geometry.attributes.position
     for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i))
-      const k = 1 + 0.003 * Math.sin(y * 350 + Math.sin(a)) + 0.012 * Math.cos(a * 3 + y * 27)
-      p.setXYZ(i, p.getX(i) * k, y, p.getZ(i) * k)
+      const tip = Math.max(0, (p.getY(i) - 0.195) / 0.033) ** 2 * Math.max(0, -Math.cos(Math.atan2(p.getZ(i), p.getX(i)))) ** 8
+      p.setXYZ(i, p.getX(i) - 0.012 * tip, p.getY(i) + 0.005 * tip, p.getZ(i))
     }
-    body.geometry.computeVertexNormals()
-    function sprig(nodes, phase) {
+    shapePot(body, 1.7)
+    lathe('Unglazed foot', 'clay', 0, 0, 0, [[0.046, 0.004], [0.047, 0], [0.054, 0], [0.055, 0.006]], false)
+    const loop = new T.CatmullRomCurve3([[0.026, 0.202], [0.061, 0.208], [0.096, 0.188],
+      [0.103, 0.151], [0.073, 0.119]].map(([x, y]) => new T.Vector3(x, y, 0)))
+    sheet('Pulled handle', 'ashGlaze', 42, 18, (u, v) => {
+      const a = 2 * Math.PI * v, pt = loop.getPointAt(u), t = loop.getTangentAt(u)
+      const r = (0.007 + 0.005 * (2 * u - 1) ** 6) * Math.cos(a)
+      return [pt.x - t.y * r, pt.y + t.x * r, -0.012 * Math.sin(a), u * 0.19, v * 0.06]
+    }, true)
+    function sprig(nodes, phase, count) {
       const path = new T.CatmullRomCurve3(nodes.map(v => new T.Vector3(...v)))
-      tube('Twig', 'bough', nodes, 0.00135, 14)
-      for (let i = 0; i < 9; i++) {
-        const at = path.getPointAt(0.22 + i * 0.097), a = phase + i * 2.83
-        const l = 0.045 + 0.023 * Math.sin(2.4 * i + phase), tilt = 0.3 + Math.cos(a * 3) * 0.49
+      tube('Twig', 'bough', nodes, 0.00085 + count * 0.00006, 18)
+      for (let i = 0; i < count; i++) {
+        const k = (i + 0.35 * hash(i, count, 8)) / count
+        const at = path.getPointAt(0.25 + k * 0.75), a = phase + i * 2.61
+        const l = (0.043 + 0.036 * hash(i, count, 42)) * (1 - k * 0.32)
+        const tilt = 0.24 + Math.cos(a * 3) * 0.57
         const base = [at.x + 0.008 * Math.cos(a), at.y + 0.004, at.z + 0.008 * Math.sin(a)]
-        rod('Petiole', 'bough', at.toArray(), base, 0.0006)
-        const leaf = sheet('Olive leaf', i % 3 ? 'oliveLeaf' : 'silverLeaf', 9, 4, (u, v) => {
-          const w = (v - 0.5) * l * 0.33 * Math.sin(u * Math.PI) ** 0.8
-          return [l * u, l * u * (tilt + 0.5 - u * 0.52) + Math.abs(w) * 0.36 + w * (u - 0.4), w, u, v]
+        rod('Petiole', 'bough', at.toArray(), base, 0.00055, 0.00032)
+        const leaf = sheet('Olive leaf', i % 4 ? 'oliveLeaf' : 'silverLeaf', 10, 4, (u, v) => {
+          const w = (v - 0.5) * l * 0.26 * Math.sin(u * Math.PI) ** 0.8
+          return [l * u, l * u * (tilt + 0.54 - u * 0.63) + Math.abs(w) * 0.38 + w * (u - 0.4), w + l * 0.09 * Math.sin(u * 4 + a) * u, u, v]
         })
         leaf.position.set(...base)
-        leaf.rotation.set(Math.sin(a) * 0.9, -a, 0, 'YXZ')
+        leaf.rotation.set(Math.sin(a) * 1.3, -a, 0, 'YXZ')
       }
     }
-    sprig([[0, 0.16, 0], [0.014, 0.245, 0.02], [0.015, 0.31, 0.057], [0.09, 0.42, 0.102]], 0)
-    sprig([[0.015, 0.31, 0.057], [-0.016, 0.366, 0.062], [-0.038, 0.413, 0.097], [-0.032, 0.476, 0.117]], 4)
-    sprig([[0, 0.16, 0], [-0.013, 0.239, -0.03], [-0.062, 0.274, -0.094], [-0.09, 0.342, -0.156]], 1.5)
+    sprig([[0, 0.18, 0], [-0.014, 0.27, 0.02], [-0.055, 0.327, 0.04], [-0.083, 0.395, 0.02], [-0.162, 0.51, 0.03]], 0, 13)
+    sprig([[-0.055, 0.327, 0.04], [-0.117, 0.358, 0.05], [-0.201, 0.37, 0.078], [-0.245, 0.423, 0.086]], 2, 9)
+    sprig([[-0.083, 0.395, 0.02], [-0.078, 0.456, -0.018], [-0.1, 0.542, -0.053]], 4, 6)
+    sprig([[0, 0.19, 0], [0.013, 0.249, -0.013], [0.053, 0.29, -0.094], [0.15, 0.312, -0.156]], 1.5, 10)
   })
 }
 
-function fruitDish({ T, group, lathe, add, rod, sheet }) {
-  group('Mandarins', X(11185), 0.299, Z(6640), 0, () => {
+function fruitDish({ T, group, lathe, add, rod }) {
+  group('Mandarins', X(11179), 0.299, Z(6470), 0, () => {
     lathe('Footed dish', 'stoneware', 0, 0, 0, [[0, 0.004], [0.046, 0.004], [0.047, 0], [0.052, 0], [0.054, 0.006], [0.092, 0.017], [0.124, 0.038], [0.128, 0.046], [0.124, 0.046], [0.092, 0.024], [0.05, 0.011], [0, 0.01]])
     lathe('Oxide rim', 'clay', 0, 0, 0, [[0.128, 0.045], [0.128, 0.047], [0.124, 0.047], [0.123, 0.045]], false)
     // Flattened poles and a small dimple at the stem.
@@ -1095,25 +1213,21 @@ function fruitDish({ T, group, lathe, add, rod, sheet }) {
       p.setXYZ(i, x * r, y * (0.86 - 0.12 * y ** 24), z * r)
     }
     fruit.computeVertexNormals()
-    const positions = [[-36, 40, -33, 35], [35, 39, -38, 33], [31, 42, 37, 36], [-42, 38, 35, 31], [0, 78, 1, 32]]
+    const positions = [[-44, 46, -16, 39], [29, 44, -37, 35], [16, 45, 37, 38]]
     positions.forEach(([x, y, z, r], i) => {
       group('Satsuma', x / 1000, y / 1000, z / 1000, 0, g => {
         g.scale.setScalar(r / 1000)
-        g.rotation.set(0.48 * Math.sin(i * 4), i * 1.74, i === 4 ? 0.35 : -0.7, 'YXZ')
+        g.rotation.set(0.48 * Math.sin(i * 4), i === 2 ? 4.75 : i * 1.74, i === 2 ? 0.35 : -0.7, 'YXZ')
         add('Rind', fruit, i % 2 ? 'mandarin' : 'tangerine')
-        rod('Calyx', 'oliveLeaf', [0, 0.74, 0], [0, 0.8, 0], 0.155, 0.048)
-        rod('Stem', 'bough', [0, 0.79, 0], [0.035, 0.91, 0], 0.04)
-        if (i === 4) sheet('Citrus leaf', 'leaf', 14, 6, (u, v) => {
-          const w = Math.sin(u * Math.PI) * (v - 0.5)
-          return [u * 2.05, 0.88 + 0.28 * Math.sin(4.1 * u) - u * 0.44 + Math.abs(w) * 0.38, w + u * 0.53, u, v]
-        })
+        lathe('Calyx', 'oliveLeaf', 0, 0, 0, [[0.027, 0.77], [0.146, 0.744], [0.109, 0.776], [0.04, 0.792], [0, 0.793]], false, 10)
+        rod('Stem', 'bough', [0, 0.77, 0], [0.024, 0.84, 0], 0.037, 0.026)
       })
     })
   })
 }
 
 function tissueCase({ T, box, group, add, tube, sheet }) {
-  group('Tissue case', X(11165), 0.374, Z(7130), 0.12, () => {
+  group('Tissue case', X(9310), 0.5, Z(7960), 1.47, () => {
     box('Linen case', 'felt', 0, 0.041, 0, 0.202, 0.082, 0.11, { r: 0.009, n: 4 })
     box('Leather lid', 'leather', 0, 0.083, 0, 0.204, 0.009, 0.112, { r: 0.004, n: 3, seed: 0.4 })
     add('Opening', new T.CircleGeometry(1, 64).rotateX(-Math.PI / 2), 'black', 0, 0.0876, 0).scale.set(0.076, 1, 0.018)
@@ -1127,19 +1241,20 @@ function tissueCase({ T, box, group, add, tube, sheet }) {
   })
 }
 
-// The title strip reuses the typography of the vertical spines.
 function reading({ T, add, tube, rod, sheet, group, stack }) {
   const volumes = [[0.297, 0.224, 0.031, 'slate'], [0.262, 0.196, 0.025, 'paper']]
-  const books = stack(X(11361), 0.374, Z(7360), 0.045, volumes)
+  const books = stack(X(11289), 0.374, Z(7336), -0.105, volumes)
   books.children.forEach((book, i) => {
     const [w, d, t] = volumes[i], col = i
-    const label = sheet('Jacket spine', 'spines', 1, 1, (u, v) =>
-      [-w / 2 - 0.0022, 0.001 + v * (t - 0.002), (u - 0.5) * (d - 0.003), (col + 0.05 + v * 0.9) / 32, 0.99 - u * 0.98])
+    const label = sheet('Jacket spine', 'jackets', 1, 1, (u, v) =>
+      [-w / 2 - 0.0022, 0.001 + v * (t - 0.002), (u - 0.5) * (d - 0.003), (col + 0.05 + v * 0.9) / 2, 0.99 - u * 0.98])
     book.add(label)
     if (i) {
+      book.position.set(-0.015, book.position.y, 0.019)
+      book.rotation.y -= 0.1
       const art = add('Cover print', new T.PlaneGeometry(0.172, 0.105).rotateX(-Math.PI / 2), 'art', 0.015, t + 0.0001, -0.014)
-      const title = sheet('Book title', 'spines', 1, 1, (u, v) =>
-        [(u - 0.5) * 0.172 + 0.015, t + 0.0001, 0.07 - 0.022 * v, (col + 0.05 + v * 0.9) / 32, 0.99 - u * 0.98])
+      const title = sheet('Book title', 'jackets', 1, 1, (u, v) =>
+        [(u - 0.5) * 0.172 + 0.015, t + 0.0001, 0.07 - 0.022 * v, (col + 0.95 - v * 0.9) / 2, 0.01 + u * 0.98])
       book.add(art, title)
     }
   })
@@ -1381,7 +1496,14 @@ function library({ T, room, plant, plan, box, part, books, stack, vase, bowl, gr
       box('Laptop screen', 'enamel', 0, 0.106, 0.0014, 0.302, 0.203, 0.001)
     })
   })
-  stack(X(13380), 0.75, Z(7560), 1.75, [[0.33, 0.25, 0.036, 'ivory'], [0.3, 0.23, 0.028, 'olive'], [0.26, 0.2, 0.024, 'charcoal']])
+  const pile = stack(X(13380), 0.75, Z(7560), 1.75, [[0.33, 0.25, 0.036, 'ivory'], [0.3, 0.23, 0.028, 'olive'], [0.21, 0.147, 0.019, 'denim']])
+  const journal = pile.children[2]
+  journal.rotation.y += 0.12
+  journal.position.x -= 0.024
+  const elastic = box('Elastic', 'felt', 0.082, 0.0196, 0, 0.007, 0.0012, 0.147)
+  journal.add(elastic)
+  for (const z of [-0.0735, 0.0735])
+    journal.add(box('Elastic', 'felt', 0.082, 0.01, z, 0.007, 0.02, 0.0012))
   lathe('Pen cup', 'brass', X(13300), 0.75, Z(7200), [[0, 0], [0.036, 0], [0.038, 0.002], [0.038, 0.1], [0.036, 0.1], [0.035, 0.006], [0, 0.006]], false)
   for (let i = 0; i < 4; i++) rod('Pencil', i % 2 ? 'black' : 'oak', [X(13300), 0.757, Z(7200)], [X(13300) + 0.03 * Math.cos(i * 1.7), 0.93 - i * 0.008, Z(7200) + 0.03 * Math.sin(i * 1.7)], 0.0035)
   // Mushroom desk lamp at the drawing's fixture position.
@@ -1423,7 +1545,7 @@ function dining(kit) {
   for (const y of [10100, 11710]) plan('Niche side', 'oak', back, y - 10, f, y + 10, 0.85, 1.525)
   plan('Niche light', 'shelfLight', 9075, 10130, 9087, 11690, 1.512, 1.52)
   vase('porcelain', X(9230), 0.872, Z(11480), 1.05)
-  vase('clay', X(9300), 0.872, Z(11270), 0.62)
+  vase('ironGlaze', X(9300), 0.872, Z(11270), 0.62)
   part('tray', 'walnut', X(9280), 0.872, Z(10480), Math.PI / 2)
   for (let i = 0; i < 6; i++) wine(X(9200 + 140 * (i % 2)), 0.88, Z(10350 + 125 * Math.floor(i / 2)))
   // Wine cabinet.
@@ -1477,7 +1599,7 @@ function dining(kit) {
   lathe('Turntable', 'marble', cx, 0.754, cz, [[0, 0], [0.392, 0], [0.4, 0.005], [0.4, 0.013], [0.394, 0.018], [0, 0.018]], false, 128)
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4, r = i % 2 ? 0.93 : 0.9
-    chair(part, group, 11150 + r * 1000 * Math.sin(a), 11150 - r * 1000 * Math.cos(a), a, i % 2 ? 'boucle' : 'boucle', 'walnut')
+    chair(part, group, 11150 + r * 1000 * Math.sin(a), 11150 - r * 1000 * Math.cos(a), a, 'diningBoucle', 'walnut')
     if (i % 2) continue
     const s = Math.sin(a), c = Math.cos(a), px = cx + 0.53 * s, pz = cz + 0.53 * c
     lathe('Dinner plate', 'porcelain', px, 0.752, pz, [[0, 0.004], [0.07, 0], [0.09, 0.006], [0.13, 0.02], [0.131, 0.023], [0.09, 0.011], [0, 0.008]])
@@ -1487,7 +1609,7 @@ function dining(kit) {
   function wine(x, y, z) {
     lathe('Wine glass', 'crystal', x, y, z, [[0, 0], [0.034, 0], [0.034, 0.0015], [0.006, 0.005], [0.0036, 0.02], [0.0036, 0.085], [0.012, 0.095], [0.034, 0.118], [0.04, 0.145], [0.033, 0.2], [0.0322, 0.2], [0.039, 0.145], [0.033, 0.119], [0.011, 0.0975], [0, 0.096]], false, 48)
   }
-  vase('stoneware', cx + 0.03, 0.772, cz, 0.95)
+  vase('ashGlaze', cx + 0.03, 0.772, cz, 0.95)
   plant('Table branch', cx + 0.03, 1.04, cz, [[0.25, 1, 0.1, 0.48, 0.006], [-0.5, 1, 0.25, 0.42, 0.005], [0.1, 1, -0.5, 0.4, 0.005]], { spread: 0.52, leaf: 0.055, ratio: 0.5, density: 7, depth: 2 })
   bowl('charcoal', cx - 0.2, 0.772, cz + 0.16, 0.1, 0.055)
   for (let i = 0; i < 4; i++) add('Lemon', new T.SphereGeometry(0.031, 28, 18).scale(1.22, 1, 1), 'lemon', cx - 0.2 + 0.04 * Math.cos(i * 1.6), 0.812 + (i === 3 ? 0.034 : 0), cz + 0.16 + 0.04 * Math.sin(i * 1.6)).rotation.y = i * 1.3
@@ -1672,11 +1794,19 @@ function outside(kit) {
   const trees = []
   for (let i = 0; i < 17; i++) trees.push([-30 + i * 3.6 + rng() * 2, 15 + 17 * rng(), 2.8 + 1.7 * rng(), -1.4 + 5 * rng()])
   for (let i = 0; i < 9; i++) trees.push([-14 + i * 4.2 + rng() * 2, -20 - 10 * rng(), 2.6 + 1.4 * rng(), -0.8 + 4.5 * rng()])
+  trees.push([8.8, 19, 3.4, 1.7], [13, 26, 4.1, 0.7], [6.2, 22, 3.1, 2.1], [13, 16, 3.3, 1.3], [-2.1, 16.2, 3.5, 1.5])
   const per = 640, mesh = new T.InstancedMesh(leaves, m.foliage, trees.length * per), M = new T.Matrix4(), c = new T.Color(), s = new T.Vector3()
   mesh.name = 'Tree canopy'
   trees.forEach(([x, z, r, top], t) => {
     const hue = 0.2 + 0.06 * rng(), light = 0.12 + 0.05 * rng()
     const lobes = Array.from({ length: 11 }, () => [(rng() - 0.5) * 1.7, (rng() - 0.6) * 1.3, (rng() - 0.5) * 1.7, 0.34 + 0.3 * rng()])
+    const fork = [x, top - r * 1.45, z]
+    kit.rod('Trunk', 'walnut', [x - 0.22, -10.45, z + 0.11], fork, 0.22, 0.12)
+    for (const [a, b, d] of lobes) {
+      const elbow = [x + 0.65 * a * r, fork[1] + r * (0.18 + b * 0.4), z + 0.65 * d * r]
+      kit.rod('Bough', 'walnut', fork, elbow, 0.069, 0.034)
+      kit.rod('Branch', 'walnut', elbow, [x + a * r, top + (b - 0.8) * r, z + d * r], 0.034, 0.008)
+    }
     for (let i = 0; i < per; i++) {
       v.set(rng() - 0.5, rng() - 0.45, rng() - 0.5).normalize()
       const [a, b, d, size] = lobes[i % lobes.length], k = r * size * (0.75 + 0.25 * rng())
@@ -1699,11 +1829,11 @@ function outside(kit) {
     })
   }
 
-  // Clear winter sky with a pale horizon; the sun is a distant sphere for soft penumbrae.
+  // Hazy afternoon sky with a pale horizon; the sun is a distant sphere for soft penumbrae.
   const w = 1024, h = 512, data = new Float32Array(w * h * 4)
-  const el = (25 * Math.PI) / 180, az = (20 * Math.PI) / 180
+  const el = (28 * Math.PI) / 180, az = (10 * Math.PI) / 180
   const dir = new T.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az))
-  const zenith = [0.3, 0.52, 1.02], horizon = [1.25, 1.3, 1.36], ground = [0.24, 0.23, 0.2]
+  const zenith = [0.42, 0.61, 1.0], horizon = [1.14, 1.24, 1.41], ground = [0.24, 0.23, 0.2]
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
       const lat = ((j + 0.5) / h - 0.5) * Math.PI, lon = ((i + 0.5) / w - 0.5) * 2 * Math.PI
@@ -1711,7 +1841,7 @@ function outside(kit) {
       const k = y >= 0 ? Math.pow(1 - y, 3.4) : Math.max(0, 1 + y * 9), d = Math.max(0, x * dir.x + y * dir.y + z * dir.z)
       const halo = 1.1 * Math.pow(d, 9) + 3.2 * Math.pow(d, 90)
       const base = y >= 0 ? zenith : ground
-      for (let a = 0; a < 3; a++) data[4 * (j * w + i) + a] = 2.7 * (base[a] + (horizon[a] - base[a]) * k + halo * [1, 0.86, 0.66][a])
+      for (let a = 0; a < 3; a++) data[4 * (j * w + i) + a] = 2.7 * (base[a] + (horizon[a] - base[a]) * k + halo * [0.91, 0.91, 0.95][a])
       data[4 * (j * w + i) + 3] = 1
     }
   const sky = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType)
@@ -1721,11 +1851,13 @@ function outside(kit) {
   scene.environment = sky
   scene.background = sky
   const far = 180
-  kit.sun = new T.PointLight(0xffeedb, 0, 0, 2)
+  kit.sun = new T.PointLight(0xfff6ee, 0, 0, 2)
   kit.sun.name = 'Sun'
   kit.sun.position.copy(dir).multiplyScalar(far)
-  kit.sun.userData.mutracerRadius = 0.95
-  kit.sun.userData.power = 25 * far * far
+  // A hazy sun spreads the same incident light across a wider disk.
+  const radius = 11
+  kit.sun.userData.mutracerRadius = radius
+  kit.sun.userData.power = 4.1 * (far / radius) ** 2
   scene.add(kit.sun)
   kit.glows.push([m.lantern, 1.5, 0.9])
 }

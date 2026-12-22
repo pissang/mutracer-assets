@@ -1,7 +1,9 @@
 # South Terrace
 
-Only `south-terrace.mjs` is needed to render the apartment. It opens on **Living** in afternoon light.
-Use **View** to choose from nine cameras, including **Detail** for the coffee tables and **Room** for a wider view.
+Open `south-terrace.mjs` for a daylight view of the apartment. No other assets are required.
+**View** offers eleven cameras. At 3:2, **Living** frames the sofa and coffee tables at 42 mm equivalent.
+Choose **Sofa** for a wider view at 28 mm or **Room** for the full seating area at 24 mm.
+**Desk** looks across the worktop, and **Detail** focuses on the table.
 
 Render from the repository root with MuTracer.
 
@@ -10,6 +12,9 @@ mutracer-node still sources/south-terrace/south-terrace.mjs --size 2160x1440 -o 
 mutracer-node still sources/south-terrace/south-terrace.mjs --set view=Detail --size 1620x1080 -o detail.png
 mutracer-node still sources/south-terrace/south-terrace.mjs --set dusk=true --set lights=true -o evening.png
 ```
+
+Adjust exposure, AgX contrast, white balance, saturation and vignette in `output.display`.
+Older CLI workers reject unknown display settings.
 
 **Dusk** dims the daylight. Turn on **Lights** separately to illuminate the interior.
 Raise **Curtain** to draw the sheers across the terrace doors.
