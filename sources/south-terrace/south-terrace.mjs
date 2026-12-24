@@ -47,10 +47,10 @@ export function frame({ scene, camera, state }) {
   camera.userData.mutracerLens = { fStop: stop ?? 0, focusDistance: focus ?? 5 }
   camera.updateProjectionMatrix()
   const { sun, glows, lamps, sheers } = rigs.get(scene)
-  const day = 1 - state.dusk
-  sun.intensity = sun.userData.power * day
-  scene.environmentIntensity = 0.07 + 0.93 * day
-  scene.backgroundIntensity = 0.07 + 0.93 * day
+  sun.intensity = 14 * (1 - state.dusk)
+  const daylight = 1 - 0.975 * state.dusk
+  scene.environmentIntensity = daylight
+  scene.backgroundIntensity = daylight
   for (const [material, power, dusk] of glows) material.emissiveIntensity = state.lights * power * (1 + (dusk - 1) * state.dusk)
   for (const [light, power] of lamps) light.intensity = state.lights * power * (0.09 + 0.57 * state.dusk)
   for (const [mesh, side] of sheers) mesh.scale.x = side * (0.42 + state.curtain * 0.9)
@@ -1119,8 +1119,8 @@ function living(kit) {
       add('Opal bulb', new T.SphereGeometry(0.045, 32, 16), 'opal', 0, 0.37, 0)
     })
   }
-  // Oak and sling lounge chair, turned towards the sofa.
-  group('Lounge chair', X(9870), 0.016, Z(5760), 0.86, () => {
+  // The sling opens towards local +Z. Aim it between the two coffee tables.
+  group('Lounge chair', X(9870), 0.016, Z(5760), Math.atan2(11281 - 9870, 5760 - 6854), () => {
     for (const s of [-1, 1]) part('loungeSide', 'walnut', s * 0.335, 0.283, 0.02, Math.PI / 2)
     for (const [y, z] of [[0.3, 0.38], [0.206, -0.34], [0.49, -0.302]])
       rod('Cross rail', 'walnut', [-0.335, y, z], [0.335, y, z], 0.018)
@@ -1512,7 +1512,7 @@ function library({ T, room, plant, plan, box, part, books, stack, vase, bowl, gr
     lathe('Lamp dome', 'lacquer', 0, 0.3, 0, [[0.2, 0], [0.196, 0.045], [0.16, 0.1], [0.09, 0.135], [0, 0.146]])
     lathe('Lamp opal', 'opal', 0, 0.295, 0, [[0, 0.05], [0.07, 0.045], [0.09, 0.02], [0.07, -0.004], [0, -0.012]])
   })
-  chair(part, group, 14080, 6670, -Math.PI / 2, 'leather', 'walnut')
+  chair(part, group, 14080, 6670, Math.PI / 2, 'leather', 'walnut')
 }
 
 // The barrel back opens towards local -Z after conversion; ry turns the sitter.
@@ -1829,10 +1829,18 @@ function outside(kit) {
     })
   }
 
-  // Hazy afternoon sky with a pale horizon; the sun is a distant sphere for soft penumbrae.
+  // Low direct sunlight casts the balcony and sash shadows across the room.
   const w = 1024, h = 512, data = new Float32Array(w * h * 4)
-  const el = (28 * Math.PI) / 180, az = (10 * Math.PI) / 180
+  const el = (17 * Math.PI) / 180, az = (18 * Math.PI) / 180
   const dir = new T.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az))
+  kit.sun = new T.DirectionalLight(0xffe1bc, 0)
+  kit.sun.name = 'Afternoon sun'
+  kit.sun.position.copy(dir)
+  scene.add(kit.sun)
+  const sunlight = new T.Color(0xfff6ee).toArray()
+  const spread = 24
+  // The irradiance of a cosine-power lobe along its axis is peak * 2π / (spread + 2).
+  const peak = 1.6 * (spread + 2) / 2
   const zenith = [0.42, 0.61, 1.0], horizon = [1.14, 1.24, 1.41], ground = [0.24, 0.23, 0.2]
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
@@ -1840,8 +1848,12 @@ function outside(kit) {
       const y = Math.sin(lat), x = Math.cos(lat) * Math.cos(lon), z = Math.cos(lat) * Math.sin(lon)
       const k = y >= 0 ? Math.pow(1 - y, 3.4) : Math.max(0, 1 + y * 9), d = Math.max(0, x * dir.x + y * dir.y + z * dir.z)
       const halo = 1.1 * Math.pow(d, 9) + 3.2 * Math.pow(d, 90)
+      const sun = peak * Math.pow(d, spread)
       const base = y >= 0 ? zenith : ground
-      for (let a = 0; a < 3; a++) data[4 * (j * w + i) + a] = 2.7 * (base[a] + (horizon[a] - base[a]) * k + halo * [0.91, 0.91, 0.95][a])
+      for (let a = 0; a < 3; a++) {
+        const sky = base[a] + (horizon[a] - base[a]) * k + halo * [0.91, 0.91, 0.95][a]
+        data[4 * (j * w + i) + a] = 2.7 * sky + sun * sunlight[a]
+      }
       data[4 * (j * w + i) + 3] = 1
     }
   const sky = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType)
@@ -1850,14 +1862,5 @@ function outside(kit) {
   sky.needsUpdate = true
   scene.environment = sky
   scene.background = sky
-  const far = 180
-  kit.sun = new T.PointLight(0xfff6ee, 0, 0, 2)
-  kit.sun.name = 'Sun'
-  kit.sun.position.copy(dir).multiplyScalar(far)
-  // A hazy sun spreads the same incident light across a wider disk.
-  const radius = 11
-  kit.sun.userData.mutracerRadius = radius
-  kit.sun.userData.power = 4.1 * (far / radius) ** 2
-  scene.add(kit.sun)
   kit.glows.push([m.lantern, 1.5, 0.9])
 }

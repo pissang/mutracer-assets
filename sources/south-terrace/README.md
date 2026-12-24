@@ -22,3 +22,5 @@ Raise **Curtain** to draw the sheers across the terrace doors.
 The layout follows a floor plan. Ceiling heights, finishes, furnishings and the outdoor view are design choices.
 All textures are procedural. Use WebGPU or the native CLI for the MaterialX finishes.
 WebGL 2 keeps the generated patterns but omits the MaterialX roughness variation and fine relief.
+
+Original scene and thumbnail by Yi Shen · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
