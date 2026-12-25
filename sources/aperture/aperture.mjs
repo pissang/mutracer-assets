@@ -109,7 +109,7 @@ function setCamera(camera, view, spread) {
   camera.updateProjectionMatrix()
 }
 
-export function setup({ THREE: T, rng }) {
+export async function setup({ THREE: T, rng, progress }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(12, 16 / 9, 0.1, 5000)
   const v = (...a) => new T.Vector3(...a)
@@ -172,7 +172,9 @@ export function setup({ THREE: T, rng }) {
     tex.needsUpdate = true
     return tex
   }
+  await progress?.(0, 'Brushing metal')
   const alloy = mat(0xe7d3c0, 1, 0.35, { normalMap: grain(false) })
+  await progress?.(0.12, 'Texturing leather')
   const leather = mat(0x20351d, 0, 0.24, { normalMap: grain(true) })
   function rect(w, h, r) {
     const s = new T.Shape(),
@@ -231,6 +233,7 @@ export function setup({ THREE: T, rng }) {
   function hoop(p, m, r, t, x, y, z) {
     return mesh(p, new T.TorusGeometry(r, t, 12, 112), m, x, y, z)
   }
+  await progress?.(0.45, 'Building camera body')
   for (const [m, y, h, w, d, b, name] of [
     [alloy, 2.5, 5, 138, 37, 0.6, 'Foot'],
     [leather, 30, 50, 137.8, 36.8, 0.35, 'Hide'],
@@ -285,6 +288,7 @@ export function setup({ THREE: T, rng }) {
   }
   slab(scene, black, 22, 15, 1, 0.7, 0.21, 7, 69.4, 0).rotation.x = tau / 4
   for (const x of [-2, 16]) slab(scene, silver, 4, 16, 2, 0.5, 0.26, x, 70.5, 0).rotation.x = tau / 4
+  await progress?.(0.58, 'Cutting focus rings')
   // Diamond knurl cut as staggered rows of planar facets.
   function knurl(p, r, h, count) {
     const points = []
@@ -407,6 +411,7 @@ export function setup({ THREE: T, rng }) {
   tube(iris, ink, 18.6, 30, 31.3, 14.7)
   tube(iris, black, 28.9, 37, 39.4, 14.7)
   hoop(iris, rim, 15.05, 0.1, 0, 0, 39.37)
+  await progress?.(0.69, 'Assembling aperture')
   // Ten overlapping sickles swing around pins on the mounting circle.
   for (let i = 0; i < 10; i++) {
     const mount = group(iris)
@@ -431,6 +436,7 @@ export function setup({ THREE: T, rng }) {
   const optics = group(lens, 0, 0, 0, 'Optics')
   tube(optics, black, 27.9, 39.45, 45, 19.38)
   for (let i = 0; i < 5; i++) hoop(optics, i === 2 ? rim : black, 19.76 + i * 0.62, 0.33, 0, 0, 45)
+  await progress?.(0.75, 'Shaping lenses')
   // Five air-spaced elements. Each surface runs from its on-axis vertex
   // to its edge. The rear pair sits inside the moving focus sleeve.
   function element(name, radius, back, front, ior, film, tint, specularIntensity = 0.065) {
@@ -483,6 +489,7 @@ export function setup({ THREE: T, rng }) {
   tube(filter, black, 28.45, 45.1, 49, 22.75, 0.48)
   hoop(filter, rim, 27, 0.22, 0, 0, 48.96)
   for (let i = 0; i < 6; i++) hoop(filter, rim, 22.8, 0.21, 0, 0, 45.48 + i * 0.54)
+  await progress?.(0.86, 'Weaving straps')
   // Interlaced cords follow a shared parallel-transport frame.
   const path = new T.CatmullRomCurve3(
     [
@@ -555,6 +562,7 @@ export function setup({ THREE: T, rng }) {
   put(scene, new T.RectAreaLight(0xffffff, 1, size, size), 0, 0, 0, 'Window')
   foliage()
   scene.environment = scene.background = studioEnvironment(T)
+  await progress?.(1, 'Camera ready')
   return { scene, camera }
 
   function foliage() {

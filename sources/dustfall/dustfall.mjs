@@ -412,7 +412,7 @@ function assembly(T, scene, name, material) {
   return { face, patch, box, build }
 }
 
-export async function setup({ THREE: T, load, rng }) {
+export async function setup({ THREE: T, load, rng, progress }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(41, 16 / 9, 0.05, 600)
   const sun = new T.DirectionalLight(new T.Color(1, 0.52, 0.14), 13)
@@ -449,6 +449,7 @@ export async function setup({ THREE: T, load, rng }) {
       noise: { size: [44, 7, 39], octaves: 3, softness: 0.49, coverage: 0.77, warp: 0.24 },
     },
   ]
+  await progress?.(0, 'Preparing stone finishes')
   const [concrete, pier, floor, sand] = await Promise.all([
     finish(T, load, 'Shuttering', 0xa3988e, 0.5, [34, 3.4], 'concrete'),
     finish(T, load, 'DryCast', 0xada69d, 0.58, [28, 30], 'pier'),
@@ -463,10 +464,14 @@ export async function setup({ THREE: T, load, rng }) {
   const iron = assembly(T, scene, 'Blackened steel', basic(0x30251d, 0.4)),
     city = assembly(T, scene, 'Skyline', basic(0x584a39))
   const dunes = assembly(T, scene, 'Drifts', sand)
+  await progress?.(0.12, 'Building the hall')
   hall(T, scene, mass, supports, slabs, iron, rng)
+  await progress?.(0.6, 'Shaping dunes and skyline')
   landscape(city, dunes, rng)
   surveyor(T, scene)
+  await progress?.(0.88, 'Assembling meshes')
   for (const group of [mass, supports, slabs, iron, city, dunes]) group.build()
+  await progress?.(1, 'Landscape ready')
   return { scene, camera }
 }
 

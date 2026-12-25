@@ -1,6 +1,6 @@
 # Model a sketch with USD BRep
 
-Use the [MX Master 3S](../sources/mx-master-3s/) as a starting point for editable curved parts. The web viewer supplies the CAD runtime through `await load.usdBrep()`. Pass its absolute module and WASM URLs to a module Worker, then return indexed positions, normals and UVs. Build once in `setup`. Camera changes and material swaps belong in `frame`.
+Use the [MX Master 3S](../sources/mx-master-3s/) as a starting point for editable curved parts. Both viewers supply the CAD runtime through `await load.usdBrep()`. Pass its absolute module and WASM URLs to a module Worker, then return indexed positions, normals and UVs. Build once in `setup`. Camera changes and material swaps belong in `frame`.
 
 ## Shape the large surfaces first
 
@@ -21,4 +21,4 @@ Use the [MX Master 3S](../sources/mx-master-3s/) as a starting point for editabl
 
 Transfer typed arrays to the viewer and release the Worker after use or cancellation. Request inspection grids only when needed. Measure module loading, surface construction, tessellation and first display separately. A short build can still produce a mesh that is expensive to trace.
 
-This workflow requires the web viewer. The CAD runtime is loaded on demand. The CLI and native viewer do not supply it. Use the resulting meshes for visualization, without assuming they are closed solids.
+The CAD runtime is loaded on demand in both viewers. The CLI does not supply it. Use the resulting meshes for visualization, without assuming they are closed solids.

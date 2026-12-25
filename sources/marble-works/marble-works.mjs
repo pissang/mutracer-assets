@@ -20,7 +20,7 @@ const clamp=x=>Math.min(1,Math.max(0,x)), ease=x=>clamp(x)**2*(3-2*clamp(x))
 const seq=(n,fn)=>Array.from({length:n},(_,i)=>fn(i,i/(n-1)))
 const updates=new WeakMap()
 export function frame({scene,t,state}){updates.get(scene)(t,state?.preset??0,state?.track??0)}
-export function setup({THREE:T,RAPIER,rng}){
+export async function setup({THREE:T,RAPIER,rng,progress}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,16/9,.035,100)
  const V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion(),X=V(1),Y=V(0,1),Z=V(0,0,1)
  const at=(p,d,s)=>p.clone().addScaledVector(d,s), vec=p=>Array.isArray(p)?V(...p):p
@@ -148,12 +148,15 @@ export function setup({THREE:T,RAPIER,rng}){
  const rand=rng??(()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296})
  const walnut=mat(0x613423,.37,.04),enamel=mat(0x183648,.34,.33),brass=mat(0xd59242,.26,.76)
  tint(walnut,0x241c20);tint(enamel,0x10233a);tint(brass,0xb56331)
- function surfaceMap(width,height,sample){
+ async function surfaceMap(width,height,start,end,label,sample){
    const pixels=new Uint8ClampedArray(width*height*4)
-   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
-     const k=4*(j*width+i),c=sample(i/width,j/height)
-     pixels[k]=pixels[k+1]=pixels[k+2]=c
-     pixels[k+3]=255
+   for(let j=0;j<height;j++){
+     if(j%64===0)await progress?.(start+(end-start)*j/height,label)
+     for(let i=0;i<width;i++){
+       const k=4*(j*width+i),c=sample(i/width,j/height)
+       pixels[k]=pixels[k+1]=pixels[k+2]=c
+       pixels[k+3]=255
+     }
    }
    return surfaceTexture(pixels,width,height)
  }
@@ -170,7 +173,7 @@ export function setup({THREE:T,RAPIER,rng}){
  const roofHeight=x=>peak-Math.abs(x-ridge)*slope
  const followFront=-2*bay,followCeiling=x=>11.85-Math.abs(x-ridge)*slope
  // One strip of walnut per plank. The grain follows the length of the board.
- const grainMap=surfaceMap(1024,1024,(x,v0)=>{
+ const grainMap=await surfaceMap(1024,1024,0,.25,'Texturing walnut floors',(x,v0)=>{
    const u=tau*x,v=tau*v0
    const warp=noise(u*1.6,v*6)-.5
    const y=v+.067*sin(u+3*v)+.024*sin(2*u+5*v)+.052*warp
@@ -197,7 +200,7 @@ export function setup({THREE:T,RAPIER,rng}){
  // Continuous cast concrete. Broad curing stains, vertical streaks and small aggregate
  // share a wall-space projection across the lintels, jambs and window aprons.
  const wallHeight=depth/2
- const cement=surfaceMap(2048,1024,(u,v)=>{
+ const cement=await surfaceMap(2048,1024,.25,.7,'Texturing concrete',(u,v)=>{
    const x=u*depth,z=v*wallHeight
    const wash=noise(x*.71,z*.63),warp=noise(x*2,z*2)
    const clouds=noise(3*x+warp,3*z+wash)
@@ -219,6 +222,7 @@ export function setup({THREE:T,RAPIER,rng}){
    }
    return surfaceTexture(pixels,width,height)
  }
+ await progress?.(0.7, 'Casting concrete walls')
  const concrete=new T.MeshStandardMaterial({color:0xbabcbc,map:cement,roughness:.82,normalMap:relief(cement.image)})
  function wallSection(parent,x,y,z,w,d,h,offset,gabled=false){
    const shape=new T.BoxGeometry(w,d,h,gabled?2:1,1,1)
@@ -278,6 +282,7 @@ export function setup({THREE:T,RAPIER,rng}){
    for(let i=0;i<=panes;i++)box(g,[i*width/panes,0,sill+opening/2],i%4?.052:.19,.14,opening,iron)
    for(let i=0;i<=7;i++)box(g,[width/2,0,sill+i*opening/7],width,.17,i%3?.045:.125,iron)
  }
+ await progress?.(0.76, 'Building roof trusses')
  // Main frames carry the roof and pendant loads. Intermediate rafters support the glazing.
  for(let i=0;i<=depth/rafterStep;i++)for(const x of [west,east]){
    const y=rear-rafterStep*i,main=y%bay===0||y===front||y===rear
@@ -390,6 +395,7 @@ export function setup({THREE:T,RAPIER,rng}){
    disc(.035,.69,.024,gold)
  }
  stationClock()
+ await progress?.(0.8, 'Stocking the workshop')
  // Parts bins face the picking aisle between the racks and gallery posts.
  function storageBay(x){
    const rack=group(hall,[x,rear-.76,0])
@@ -448,6 +454,7 @@ export function setup({THREE:T,RAPIER,rng}){
  ring(rotor,V(0,.56),Y,2.04,.094,red,112)
  for(const y of [.49,.63])ring(rotor,V(0,y),Y,2.04,.014,gold,112)
  hub(rotor,V(0,.55),Y,.358,.33,red);ring(rotor,V(0,.38),Y,.264,.025,gold,64)
+ await progress?.(0.83, 'Assembling marble lift')
  const balls=[],cups=[]
  for(let i=0;i<6;i++){
    const a=(i-.5)*pi/3,b=seat(a)
@@ -552,6 +559,7 @@ export function setup({THREE:T,RAPIER,rng}){
      }
    }finally{stage.free()}
  }
+ await progress?.(0.87, 'Joining workshop meshes')
  batch(fixed)
  camera.up.copy(Z)
  const hero=balls[3]
@@ -1096,5 +1104,11 @@ export function setup({THREE:T,RAPIER,rng}){
    const focus=overview.clone().lerp(hero.position,blend).sub(camera.position).dot(camera.getWorldDirection(V()))
    camera.userData.mutracerLens={sensorHeight:30.375,focusDistance:focus,fStop:12-7*blend}
  })
+ if(progress){
+   await progress(.94,'Building the first track')
+   tracks[0]=buildTrack(0)
+   tracks[0].track.visible=false
+ }
+ await progress?.(1, 'Workshop ready')
  return {scene,camera}
 }

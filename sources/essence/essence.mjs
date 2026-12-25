@@ -113,7 +113,8 @@ function vessel(T, x, z, r, lo, hi, b, t, count = 0, inside = false, liquid = fa
   g.computeVertexNormals()
   return g
 }
-export function setup({ THREE: T, rng }) {
+export async function setup({ THREE: T, rng, progress }) {
+  await progress?.(0, 'Shaping glass bottle')
   const scene = new T.Scene()
   scene.background = new T.Color(0x09080a)
   const camera = new T.PerspectiveCamera(13.6, 16 / 9, 0.05, 200)
@@ -192,6 +193,7 @@ export function setup({ THREE: T, rng }) {
     ],
     gold
   )
+  await progress?.(0.18, 'Fitting stopper')
   const profile = [new T.Vector2(0, -1.119), new T.Vector2(0.79, -1.119)]
   for (let i = 96; i >= 0; i--) {
     const a = (2.5 * i) / 96
@@ -201,7 +203,9 @@ export function setup({ THREE: T, rng }) {
   ;[clear(1.51, 0xba0014, 1.14), mat(0x180e14, 0.09), gold].forEach((m, i) =>
     part('Stopper ' + i, orb, m, 7.44)
   )
-  add('Plinth', ...travertine(T, rng), -0.68, 0.675, -0.2).rotation.y = -0.325
+  await progress?.(0.25, 'Carving travertine')
+  add('Plinth', ...await travertine(T, rng, progress), -0.68, 0.675, -0.2).rotation.y = -0.325
+  await progress?.(0.96, 'Lighting the studio')
   add('Table', new T.PlaneGeometry(80, 80), mat(0xc99870)).rotation.x = -PI / 2
   add('Wall', new T.PlaneGeometry(90, 50), mat(0xffefcf), 0, 10, -21)
   const sun = new T.SpotLight(0xffead3, 9 * 48 ** 2, 0, 0.54, 0.42)
@@ -228,10 +232,11 @@ export function setup({ THREE: T, rng }) {
   card.position.set(-10, 6, 14)
   card.lookAt(0, 5, 0)
   scene.add(card)
+  await progress?.(1, 'Studio ready')
   return { scene, camera }
 }
 
-function travertine(T, rng) {
+async function travertine(T, rng, progress) {
   // Top and edges share a cut from a porous slab. Cluster the voids in beds.
   const size = 768
   const height = new Float32Array(size * size)
@@ -282,6 +287,7 @@ function travertine(T, rng) {
     pixels[4 * i + 3] = 255
     height[i] += grain * 0.44 + vein * 0.55 + 0.26 * rng()
   }
+  await progress?.(0.67, 'Texturing stone')
   for (let i = 0; i < height.length; i++) {
     const dx = height[(i + 1) % height.length] - height[i],
       dy = height[(i + size) % height.length] - height[i]
@@ -298,6 +304,7 @@ function travertine(T, rng) {
   }
   const map = texture(new Uint8Array(pixels.buffer))
   map.colorSpace = T.SRGBColorSpace
+  await progress?.(0.8, 'Shaping plinth')
   const g = new T.BoxGeometry(6.98, 1.35, 5.62, 168, 36, 136)
   const p = g.attributes.position,
     uv = g.attributes.uv

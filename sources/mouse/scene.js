@@ -28,7 +28,7 @@ function grip(worker, signal) {
 
 // createWorker starts the grip texture worker; bundles pass an inline worker.
 export async function setup(
-  { THREE: T, signal, changed, fail },
+  { THREE: T, signal, changed, fail, progress },
   variant,
   url,
   createWorker = textureWorker
@@ -36,10 +36,12 @@ export async function setup(
   const plan = variant === "product" ? productPlan : verticesPlan;
   for (const name of ["mouse-batch", "mouse-geometry", "mouse-textured"])
     performance.clearMarks(name);
+  await progress?.(0, "Planning mouse parts");
   const { jobs, prepare } = plan();
   const first = Promise.withResolvers();
   let result, mats, body;
   const image = grip(createWorker(variant), signal);
+  progress?.(0.2, "Waiting for the first mouse parts");
   const model = remote(jobs, {
     url,
     signal,
@@ -63,7 +65,10 @@ export async function setup(
       result.scene.children.sort(
         (a, b) => (a.userData.jobId ?? -1) - (b.userData.jobId ?? -1)
       );
-      if (initial) first.resolve(result);
+      if (initial) {
+        progress?.(1, "First parts ready");
+        first.resolve(result);
+      }
       else changed();
       performance.mark(last ? "mouse-geometry" : "mouse-batch", {
         detail: batch.length,

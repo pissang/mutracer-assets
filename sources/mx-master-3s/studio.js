@@ -23,7 +23,7 @@ export const controls = {
   },
 };
 const scenes = new WeakMap();
-export async function generate(runtime, signal, inspect = false) {
+export async function generate(runtime, signal, inspect = false, progress) {
   signal?.throwIfAborted();
   const url = URL.createObjectURL(
     new Blob([WORKER_SOURCE], { type: "text/javascript" })
@@ -36,8 +36,11 @@ export async function generate(runtime, signal, inspect = false) {
       signal?.addEventListener("abort", abort, { once: true });
       worker.onerror = (e) => reject(Error(e.message || "Model worker failed"));
       worker.onmessageerror = () => reject(Error("Invalid mesh buffers"));
-      worker.onmessage = ({ data }) =>
-        data.error ? reject(Error(data.error)) : resolve(data);
+      worker.onmessage = ({ data }) => {
+        if (data.progress !== undefined) progress?.(data.progress, data.label);
+        else if (data.error) reject(Error(data.error));
+        else resolve(data);
+      };
       worker.postMessage({ runtime, inspect });
     });
   } finally {
@@ -188,11 +191,15 @@ export function product(T, meshes) {
   frame({ scene, camera, state: {} });
   return { scene, camera };
 }
-export async function setup({ THREE, load, signal }) {
+export async function setup({ THREE, load, signal, progress }) {
   if (!load?.usdBrep)
     throw Error("This sketch needs the MuTracer web viewer with USD BRep.");
-  const { meshes } = await generate(await load.usdBrep(), signal);
-  return product(THREE, meshes);
+  await progress?.(0, "Loading CAD tools");
+  const { meshes } = await generate(await load.usdBrep(), signal, false, progress);
+  await progress?.(0.96, "Assembling the mouse");
+  const result = product(THREE, meshes);
+  await progress?.(1, "Mouse ready");
+  return result;
 }
 export function cameraAt(
   camera,

@@ -49,7 +49,7 @@ export function frame({ scene, camera, state: s }) {
   camera.fov = fov
   camera.updateProjectionMatrix()
 }
-export function setup({ THREE: T, rng }) {
+export async function setup({ THREE: T, rng, progress }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(15, 16 / 9, 0.1, 8000)
   const v = (...a) => new T.Vector3(...a)
@@ -133,11 +133,13 @@ export function setup({ THREE: T, rng }) {
   function pipe(parent, m, pts, r) {
     return mesh(parent, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((a) => v(...a))), 40, r, 20), m)
   }
-  function texture(size, draw) {
+  async function texture(size, start, end, label, draw) {
     const data = new Uint8Array(size * size * 4)
-    for (let j = 0; j < size; j++)
+    for (let j = 0; j < size; j++) {
+      if (j % 64 === 0) await progress?.(start + (end - start) * j / size, label)
       for (let i = 0; i < size; i++)
         data.set([...draw(i / size, j / size).map((c) => Math.max(0, Math.min(255, c))), 255], 4 * (j * size + i))
+    }
     const t = new T.DataTexture(data, size, size)
     t.colorSpace = T.SRGBColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
@@ -145,7 +147,7 @@ export function setup({ THREE: T, rng }) {
     t.needsUpdate = true
     return t
   }
-  const grain = texture(768, (u, t) => {
+  const grain = await texture(768, 0, 0.17, 'Generating wood grain', (u, t) => {
     const a = u * tau,
       b = t * 5
     const f =
@@ -214,6 +216,7 @@ export function setup({ THREE: T, rng }) {
   const rim = ring(scene, chrome, 0, 51, -4, 70, 1.4)
   rim.rotation.x = pi / 2
   rim.scale.x = 1.29
+  await progress?.(0.19, 'Fitting the lever')
   // Group and sliding ram
   for (const [r, y, h] of [
     [42, 169, 19],
@@ -327,6 +330,7 @@ export function setup({ THREE: T, rng }) {
     'Pour',
     24
   )
+  await progress?.(0.2, 'Building pressure gauge')
   // Dial
   const dial = group(scene, -64, 224, -77)
   for (const [m, r, z, h] of [
@@ -391,6 +395,7 @@ export function setup({ THREE: T, rng }) {
   mesh(needle, new T.CylinderGeometry(0.18, 1.15, 30, 12), rubber, 0, 7)
   drum(needle, rubber, 0, 0, 0, 3, 2).rotation.x = pi / 2
   drum(needle, gold, 0, 0, 1, 1.3, 1).rotation.x = pi / 2
+  await progress?.(0.25, 'Shaping porcelain')
   // Fluted porcelain
   const cup = group(scene, 0, 52.52, 0)
   const bowl = turn(
@@ -445,7 +450,7 @@ export function setup({ THREE: T, rng }) {
     ],
     3
   )
-  const foam = texture(512, (u, t) => {
+  const foam = await texture(512, 0.32, 0.4, 'Texturing milk foam', (u, t) => {
     const l =
       0.97 -
       0.28 * Math.exp(-t * 14) +
@@ -468,6 +473,7 @@ export function setup({ THREE: T, rng }) {
       r = 23 - rng() ** 3 * 6
     mesh(cup, new T.SphereGeometry(0.08 + rng() ** 4 * 0.47, 8, 6), bubble, r * Math.sin(a), 38.22, r * Math.cos(a))
   }
+  await progress?.(0.4, 'Setting the counter')
   // Countertop still life
   const moka = group(scene, 418, 15, -164)
   const alloy = mat(0xd6cfc4, 0.32, 1)
@@ -559,7 +565,7 @@ export function setup({ THREE: T, rng }) {
     const d = Math.abs(b)
     return 6.7 * t - d * (1.3 + 0.68 * d) * Math.sin(pi * t) + 0.09 * b + 0.08 * Math.sin(17 * t)
   }
-  const leafMap = texture(512, (t, u) => {
+  const leafMap = await texture(512, 0.46, 0.51, 'Growing leaves', (t, u) => {
     const b = 2 * u - 1,
       d = Math.abs(b),
       phase = veins(t, b)
@@ -669,7 +675,7 @@ export function setup({ THREE: T, rng }) {
     [0x35271c, 0x956340, 0xddd0ac, 0x243926, 0xfef6ea][Math.floor(rng() * 5)],
     rng() * 6,
   ])
-  const stone = texture(1536, (u, t) => {
+  const stone = await texture(1536, 0.55, 0.93, 'Texturing stone', (u, t) => {
     const x = u * 64,
       y = t * 64,
       [a, b, r, c, phase] = chips[Math.floor(x) + 64 * Math.floor(y)]
@@ -691,6 +697,7 @@ export function setup({ THREE: T, rng }) {
   ).rotation.x = -pi / 2
   const light = add(scene, new T.RectAreaLight(0xffe2b6, 260, 60, 70), -4700, 2680, -590, 'Window')
   light.lookAt(0, 120, 0)
+  await progress?.(0.93, 'Lighting the kitchen')
   // Window mullions and leaves between the sun and counter.
   for (const [y, h] of [
     [962, 91],
@@ -725,5 +732,6 @@ export function setup({ THREE: T, rng }) {
   env.needsUpdate = true
   scene.environment = scene.background = env
   scene.environmentIntensity = 0.255
+  await progress?.(1, 'Kitchen ready')
   return { scene, camera }
 }

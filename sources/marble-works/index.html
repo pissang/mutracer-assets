@@ -15,7 +15,7 @@
 
   import { libraries } from '../preview.mjs'
 
-  const { scene, camera } = setup({ THREE, ...await libraries(requires) })
+  const { scene, camera } = await setup({ THREE, ...await libraries(requires) })
   const state = { track: controls.track.options.indexOf(controls.track.default) }
   frame({ scene, camera, state, t: 0 })
   const renderer = new THREE.WebGLRenderer({ antialias: true })

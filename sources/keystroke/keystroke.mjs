@@ -37,7 +37,7 @@ const rows = [
   [['Ctrl', 1.25], ['Win', 1.25], ['Alt', 1.25], ['', 6.25], 'Alt', 'Fn', 'Ctrl', '←', '↓', '→'],
 ]
 const rigs = new WeakMap()
-export async function setup({ THREE: T, load, rng }) {
+export async function setup({ THREE: T, load, rng, progress }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(20, 16 / 9, 0.2, 4000)
   const mat = (color, roughness = 0.5, metalness = 0) =>
@@ -76,6 +76,7 @@ export async function setup({ THREE: T, load, rng }) {
     thickness: 1,
   })
   const ink = [mat(0x37373c), mat(0xf5e9db)]
+  await progress?.(0, 'Loading key legends')
   const atlas = await load.texture('./legends.png')
   for (const m of ink) {
     m.map = atlas
@@ -121,6 +122,7 @@ export async function setup({ THREE: T, load, rng }) {
       [h, b * 1.2, r - b],
     ])
   }
+  await progress?.(0.15, 'Building keyboard case')
   const table = mesh(scene)
   const base = mesh(table, slab(316, 126, 9, 1.5, 8), shell)
   base.name = 'Lower case'
@@ -152,6 +154,7 @@ export async function setup({ THREE: T, load, rng }) {
     10.55
   )
   bezel.rotation.x = -Math.PI / 2
+  await progress?.(0.25, 'Moulding keycaps')
   const caps = [],
     switches = mesh(scene),
     cover = slab(14, 14, 4.1, 0.48, 1),
@@ -231,6 +234,7 @@ export async function setup({ THREE: T, load, rng }) {
       link.set(cap, key)
     }
   }
+  await progress?.(0.61, 'Fitting switches')
   // The detached cap reveals the ribs and cross socket.
   const detail = mesh(scene)
   detail.name = 'Socket'
@@ -290,6 +294,7 @@ export async function setup({ THREE: T, load, rng }) {
   turned.computeVertexNormals()
   mesh(knob, turned, silver)
   const cord = textured(0x89878a, 0.58, 0, 0.95)
+  await progress?.(0.74, 'Braiding cable')
   // Alternating diagonals of a woven sleeve in tube coordinates.
   const weave = grain.slice()
   for (let i = 0; i < weave.length; i += 4) {
@@ -361,6 +366,7 @@ export async function setup({ THREE: T, load, rng }) {
     table,
     loose: caps.find((k) => k.cap.name === '|\\'),
   })
+  await progress?.(1, 'Keyboard ready')
   return { scene, camera }
 }
 export function frame({ scene, camera, state }) {

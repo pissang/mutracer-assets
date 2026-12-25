@@ -166,7 +166,7 @@ const startOffset = new THREE.Spherical().setFromVector3(shots.wide.camera.clone
 const endOffset = new THREE.Spherical().setFromVector3(shots.close.camera.clone().sub(shots.close.target));
 const fStopAt = t => 8 * Math.pow(2.2 / 8, t * t * (3 - 2 * t));
 
-export async function setup({load}) {
+export async function setup({load,progress}) {
   seed = 7;
   const scene = new THREE.Scene();
 
@@ -187,6 +187,7 @@ export async function setup({load}) {
     return material;
   }
 
+  await progress?.(0, 'Preparing table linens and finishes');
   const linen = await materialX('tartan-velvet', {
     ground_color: [0.8, 0.77, 0.7], block_color: [0.72, 0.68, 0.6], band_color: [0.55, 0.16, 0.12],
     line_color: [0.86, 0.84, 0.78], pin_color: [0.6, 0.3, 0.25], repeats: [5, 5], threads: 96,
@@ -463,6 +464,7 @@ export async function setup({load}) {
   const tumblerGeometry = lathe([...tumblerOuter, ...rim(0.033, 0.0302, 0.11).slice(1, -1), ...tumblerInner.slice().reverse()], 128);
   const tumblerLiquid = level => liquid(tumblerInner, 0.012, level);
 
+  await progress?.(0.15, 'Building the dining room');
   // -------------------------------------------------------------------------
   // Room
   const room = {left: -2.6, right: 2.6, back: -1.6, front: 3.4, height: 2.7};
@@ -623,6 +625,7 @@ export async function setup({load}) {
     }
   }
 
+  await progress?.(0.35, 'Setting the table');
   // -------------------------------------------------------------------------
   // Table and tablecloth
   const tableGroup = new THREE.Group();
@@ -679,6 +682,7 @@ export async function setup({load}) {
     scene.add(far);
   }
 
+  await progress?.(0.55, 'Building chairs');
   // -------------------------------------------------------------------------
   // Chairs
   const cushionCloth = new THREE.MeshPhysicalMaterial({color: 0xcdc1aa, roughness: 0.9, sheen: 0.7, sheenRoughness: 0.5, sheenColor: 0xf4ecdc});
@@ -724,6 +728,7 @@ export async function setup({load}) {
     scene.add(far);
   }
 
+  await progress?.(0.68, 'Arranging flowers');
   // -------------------------------------------------------------------------
   // Vase with cosmos flowers
   function petalGeometry(length, width) {
@@ -792,6 +797,7 @@ export async function setup({load}) {
     }
   }
 
+  await progress?.(0.81, 'Furnishing the sideboard');
   // -------------------------------------------------------------------------
   // Sideboard
   {
@@ -858,6 +864,7 @@ export async function setup({load}) {
   }
   scene.add(sun, sun.target);
 
+  await progress?.(0.91, 'Assembling meshes');
   // Merge ordinary meshes per material; MaterialX meshes stay separate because
   // their patterns use object-space positions.
   scene.updateMatrixWorld(true);
@@ -916,6 +923,7 @@ export async function setup({load}) {
   }
   if (process.env.DINING_NOCURTAIN === '1') scene.traverse(o => { if (o.isMesh && o.material === sheer) o.visible = false; });
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.05, 100);
+  await progress?.(1, 'Dining room ready');
   return {scene, camera};
 }
 

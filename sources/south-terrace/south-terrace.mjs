@@ -56,19 +56,27 @@ export function frame({ scene, camera, state }) {
   for (const [mesh, side] of sheers) mesh.scale.x = side * (0.42 + state.curtain * 0.9)
 }
 
-export async function setup({ THREE: T, load, rng }) {
+export async function setup({ THREE: T, load, rng, progress }) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(48, 1.5, 0.03, 400)
-  const kit = studio(T, scene, await materials(T, load), rng)
+  const kit = studio(T, scene, await materials(T, load, progress), rng)
+  await progress?.(0.41, 'Building the apartment')
   shell(kit)
+  await progress?.(0.43, 'Planting the terrace')
   terrace(kit)
-  living(kit)
-  library(kit)
+  await progress?.(0.46, 'Furnishing the living room')
+  await living(kit, progress)
+  await progress?.(0.83, 'Filling the library')
+  await library(kit, progress)
+  await progress?.(0.9, 'Setting the dining table')
   dining(kit)
+  await progress?.(0.91, 'Fitting the kitchen')
   kitchen(kit)
   halls(kit)
+  await progress?.(0.96, 'Building the skyline')
   outside(kit)
   rigs.set(scene, kit)
+  await progress?.(1, 'Apartment ready')
   return { scene, camera }
 }
 
@@ -89,7 +97,7 @@ function noise(u, v, nx, ny, seed) {
 
 // Sample colour and relief together so the highlights follow the grain.
 // The last component is height. Derivatives wrap around the same tile.
-function patterns(T) {
+async function patterns(T, progress) {
   const maps = {}
   function tile(name, w, h, sample, relief = 0) {
     const pixels = new Uint8ClampedArray(w * h * 4)
@@ -124,8 +132,11 @@ function patterns(T) {
       return [r + shade, g + shade, b + shade * 0.8, fibre * 0.1 - 2 * pore + ring * 0.04]
     }, 1.2)
   }
+  await progress?.(0, 'Generating oak grain')
   wood('oak', 11, 192, 165, 132)
+  await progress?.(0.02, 'Generating walnut grain')
   wood('walnut', 57, 109, 80, 57)
+  await progress?.(0.05, 'Cutting travertine')
   tile('travertine', 512, 512, (u, v, x, y) => {
     const t = v + 0.009 * noise(u, v, 3, 4, 9)
     const band = noise(u, t, 2, 30, 7) + 0.48 * noise(u, t, 6, 151, 10)
@@ -133,6 +144,7 @@ function patterns(T) {
     const f = 8 * band + 49 * pit + 7 * (hash(x, y, 5) - 0.5)
     return [211 - f, 194 - f, 171 - f, -pit]
   }, 1.25)
+  await progress?.(0.09, 'Veining marble')
   for (const name of ['tile', 'marble']) tile(name, 384, 384, (u, v) => {
     const cloud = noise(u, v, 4, 4, 19)
     const seam = noise(u + cloud * 0.05, v, 3, 5, 4) + 0.14 * noise(u, v, 23, 23, 2)
@@ -141,12 +153,14 @@ function patterns(T) {
     const k = c - 57 * vein
     return name === 'tile' ? [183 + c, 173 + c, 157 + c] : [222 + k, 216 + k, 207 + k]
   })
+  await progress?.(0.13, 'Texturing leather')
   tile('leather', 384, 384, (u, v, x, y) => {
     const grain = hash(x, y, 32)
     const crease = Math.max(0, 1 - 9 * Math.abs(noise(u, v, 10, 9, 24) + 0.1 * noise(u, v, 55, 43, 6)))
     const c = 223 + 13 * noise(u, v, 6, 6, 4) + 11 * grain - 37 * crease
     return [c, c - 5, c - 10, grain - crease * 0.36]
   }, 0.83)
+  await progress?.(0.16, 'Weaving linen')
   tile('linen', 384, 384, (u, v) => {
     const a = 96 * u + 0.1 * noise(u, v, 16, 4, 1), b = 96 * v + 0.1 * noise(u, v, 4, 16, 2)
     const over = (Math.floor(a) + Math.floor(b)) & 1
@@ -155,6 +169,7 @@ function patterns(T) {
     return [c, c, c, z]
   }, 1.25)
   // Short arcs of yarn with shifted centres and alternating pile heights.
+  await progress?.(0.19, 'Weaving bouclé')
   tile('boucle', 512, 512, (u, v) => {
     let z = 0
     const a = 60 * u, b = 60 * v
@@ -171,6 +186,7 @@ function patterns(T) {
     const t = v * 2 % 1
     return t < 0.07 || (t > 0.18 && t < 0.23) ? [56, 66, 82] : [220, 217, 207]
   })
+  await progress?.(0.23, 'Weaving rugs')
   tile('rug', 384, 512, (u, v, x, y) => {
     const a = Math.hypot(u * 2.885 - 3.1, v * 3.975 - 0.3) - 2.055
     const b = Math.hypot(u * 2.885 + 0.2, (v * 3.975 - 4.3) * 0.9) - 1.755
@@ -179,6 +195,7 @@ function patterns(T) {
     return [c, c - 10, c - 26]
   })
   // Iron inclusions and a runnier glaze where the clay has throwing rings.
+  await progress?.(0.26, 'Texturing ash')
   tile('ash', 512, 256, (u, v, x, y) => {
     const t = v + 0.003 * noise(u, v, 3, 4, 8)
     const ring = noise(u, t, 2, 67, 41), pool = noise(u, v, 7, 4, 16) + 0.45 * noise(u, v, 30, 8, 3)
@@ -187,6 +204,7 @@ function patterns(T) {
     const c = 171 + 9 * ring + 12 * pool + 27 * grain - iron
     return [c + 12, c - 9, c - 41 - pool * 4, 0.14 * ring + grain * 0.15 - iron * 0.002]
   }, 0.45)
+  await progress?.(0.28, 'Spinning wool')
   tile('wool', 256, 512, (u, v, x, y) => {
     const yarn = 14 * noise(u, v, 72, 3, 32) + 32 * (hash(x, y, 23) - 0.5)
     const edge = Math.abs(v - 0.5) * 2
@@ -194,16 +212,18 @@ function patterns(T) {
     const c = (border ? 207 : 139) + yarn + noise(u, v, 3, 62, 19) * 5
     return [c + 18, c - 1, c - (border ? 23 : 28)]
   })
+  await progress?.(0.3, 'Texturing fruit')
   tile('peel', 256, 128, (u, v, x, y) => {
     const pore = Math.max(0, noise(u, v, 85, 43, 38) - 0.28)
     const c = 232 + 9 * noise(u, v, 6, 4, 37) - 13 * pore
     return [c + 15, c, c - 17, 0.04 * hash(x, y, 54) - 0.15 * pore]
   }, 1.1)
-  printedPatterns(tile)
+  await printedPatterns(tile, progress)
   return maps
 }
 
-function printedPatterns(tile) {
+async function printedPatterns(tile, progress) {
+  await progress?.(0.31, 'Painting artwork')
   tile('art', 256, 320, (u, v) => {
     const y = v + 0.009 * noise(u, v, 9, 8, 7)
     if (u > 0.13 && u < 0.42 && y > 0.22 && y < 0.7) return [205, 178, 140]
@@ -211,6 +231,7 @@ function printedPatterns(tile) {
       return Math.abs(y - 0.8 - 0.03 * Math.cos(u * 5)) < 0.006 ? [218, 204, 178] : [63, 65, 60]
     return Math.hypot((u - 0.6) * 0.79, y - 0.36) < 0.31 ? [179, 105, 66] : [223, 214, 197]
   })
+  await progress?.(0.32, 'Printing artwork')
   tile('print', 384, 512, (u, v, x, y) => {
     const paper = [238, 233, 226]
     if (u < 0.085 || u > 0.915 || v < 0.07) return paper
@@ -241,6 +262,7 @@ function printedPatterns(tile) {
       return segments
     }),
   ]))
+  await progress?.(0.35, 'Printing book covers')
   tile('jackets', 192, 768, (u, v) => {
     const light = u >= 0.5, title = light ? 'QUIET HOUSES' : 'LIGHT AND ROOM'
     const x = (v - 0.082) * 123, y = 4 + (0.5 - (u * 2 % 1)) * 21
@@ -260,6 +282,7 @@ function printedPatterns(tile) {
   const titles = ['LIGHT AND ROOM', 'QUIET HOUSES', 'STONE', 'GARDENS', 'FORM', 'TIMBER', 'CLAY', 'INTERIORS',
     'WEAVE', 'COAST', 'SLOW OBJECTS', 'SHADOW', 'COURTS', 'MATERIAL', 'TEA', 'AIR']
   const palette = [[57,58,56], [234,229,216], [164,102,71], [124,124,107], [194,172,144], [43,51,60], [220,211,191], [211,213,209]]
+  await progress?.(0.37, 'Printing book spines')
   tile('spines', 1024, 256, (u, v, x, y) => {
     const col = x >> 5, bg = palette[(col + 3 * (col >> 3)) % palette.length]
     const i = Math.floor((y - 29) / 3), j = Math.floor((23 - x % 32) / 3)
@@ -309,8 +332,8 @@ async function finish(load, material, scale, relief) {
   material.userData.mutracerMaterialX = await load.materialX({source})
 }
 
-async function materials(T, load) {
-  const tex = patterns(T)
+async function materials(T, load, progress) {
+  const tex = await patterns(T, progress)
   // UVs are metres; each image covers a real size.
   function image(name, w, h) {
     const map = tex[name].clone()
@@ -401,6 +424,7 @@ async function materials(T, load) {
   glow('shelfLight', 0xffdcb6)
   glow('lens', 0xffe6c8)
   glow('opal', 0xffdcb4)
+  await progress?.(0.4, 'Preparing finishes')
   await Promise.all([
     ...[all.ashGlaze, all.ironGlaze].map(m => finish(load, m, [94, 270])),
     finish(load, all.oak, [8, 230]), finish(load, all.walnut, [10, 260]),
@@ -928,7 +952,7 @@ function terrace({ T, room, plan, add, box, drape, sheers, part, vase, plant, la
   drape('Curtain', 'ivory', X(15640), Z(4590), 0.62, -1, 6, 2.57, 0.055)
 }
 
-function living(kit) {
+async function living(kit, progress) {
   const { T, slab, room, plan, box, add, part, sheet, group, lathe, rod, tube, vase, stack } = kit
   room('Living')
   // Travertine feature wall in 1200 mm sheets with 3 mm joints.
@@ -992,8 +1016,10 @@ function living(kit) {
     })
   }
   const west = -Math.PI / 2
+  await progress?.(0.48, 'Upholstering the sofa')
   tufted('Sofa north module', full, 12637, 7382, 1.085, west)
   tufted('Sofa south module', full, 12637, 5870, 1.25, west)
+  await progress?.(0.55, 'Shaping the corner seat')
   tufted('Sofa return', full, 11615, 5465, 1.235, Math.PI)
   tufted('Sofa corner back', back, 12620, 5465, 0.8, Math.PI)
   // Corner seat fills the junction between the modules.
@@ -1009,6 +1035,7 @@ function living(kit) {
   part('tray', 'charcoal', X(12500), 0.45, Z(6671), 0).scale.set(0.8, 1, 0.78)
   morningCoffee(kit)
   // Cushions settle on the module's section; later ones lean on those behind them.
+  await progress?.(0.6, 'Stuffing cushions')
   const rest = settle(full)
   const seat = (x, y, ry, list) =>
     group('Cushions', X(x), 0, Z(y), ry, () => {
@@ -1016,8 +1043,11 @@ function living(kit) {
       for (const [mat, at, yaw, w, h, opt] of list) cushion(kit, mat, rest({ at, yaw, w, h, front, ...opt }))
     })
   seat(12637, 7382, west, [['ivory', -0.27, 0.1, 0.5, 0.49, { roll: 0.05 }], ['stripe', 0.17, -0.12, 0.46, 0.45, { roll: -0.07, seed: 3 }]])
+  await progress?.(0.64, 'Positioning cushions')
   seat(12637, 5870, west, [['denim', -0.3, 0.08, 0.5, 0.48, { roll: -0.04, seed: 5 }], ['ivory', 0.18, -0.12, 0.48, 0.47, { roll: 0.06, seed: 8 }]])
+  await progress?.(0.68, 'Fitting the corner cushions')
   seat(11615, 5465, Math.PI, [['sand', 0.02, -0.1, 0.5, 0.48, { roll: 0.05, seed: 11 }], ['olive', 0.25, 0.12, 0.6, 0.34, { roll: -0.03, lift: 0.028, seed: 14 }]])
+  await progress?.(0.72, 'Draping the throw')
   // Woven throw laid over the back, down the seat and off the front edge.
   group('Throw', X(11615), 0, Z(5465), Math.PI, () => {
     const curve = new T.CatmullRomCurve3(full.map(([d, h]) => new T.Vector3(d, h, 0)), true).getSpacedPoints(400)
@@ -1047,6 +1077,7 @@ function living(kit) {
     }
   })
 
+  await progress?.(0.76, 'Setting coffee tables')
   // Paired tables with clearance between the two rounded ends.
   part('coffee0', 'travertine', X(11300), 0.014, Z(7190), 0.03)
   part('coffee1', 'walnut', X(11262), 0.014, Z(6518), -0.05)
@@ -1089,6 +1120,7 @@ function living(kit) {
     add('Power', new T.CylinderGeometry(0.004, 0.004, 0.002, 16), 'rust', -0.01, 0.018, -0.066)
     for (let i = 0; i < 9; i++) add('Key', new T.CylinderGeometry(0.0032, 0.0032, 0.0015, 12), 'felt', ((i % 3) - 1) * 0.011, 0.0177, -0.005 + Math.floor(i / 3) * 0.014)
   })
+  await progress?.(0.8, 'Adding accessories')
   // Slippers kicked off beside the sofa.
   for (const [x, y, ry] of [[12010, 7420, 1.35], [11930, 7270, 1.9]])
     group('Slipper', X(x), 0.014, Z(y), ry, () => {
@@ -1420,7 +1452,7 @@ function cushion({ T, add, tube }, mat, { p, uv, tri, rim }) {
   tube('Cushion piping', mat, [...rim, rim[0]], 0.0036, 220)
 }
 
-function library({ T, room, plant, plan, box, part, books, stack, vase, bowl, group, lathe, rod, tube, add, rng, m }) {
+async function library({ T, room, plant, plan, box, part, books, stack, vase, bowl, group, lathe, rod, tube, add, rng, m }, progress) {
   room('Study')
   // Six bays from the plan, 430 deep. Oak carcass, lacquered doors below, lit shelves above.
   const bays = [4655, 5265, 5940, 6615, 7455, 8225, 8940], top = 2.56
@@ -1443,6 +1475,7 @@ function library({ T, room, plant, plan, box, part, books, stack, vase, bowl, gr
   }
   const rows = [0.726, 1.13, 1.5, 1.87, 2.2]
   for (let b = 0; b < 6; b++) {
+    await progress?.(0.84 + b * 0.01, 'Shelving books')
     const y0 = bays[b] + 11, y1 = bays[b + 1] - 11, mid = (y0 + y1) / 2
     for (const [a, c] of [[y0 - 9, mid - 1.5], [mid + 1.5, y1 + 9]]) plan('Bookcase door', 'oak', 15236, a, 15254, c, 0.065, 0.688, { seed: 0.07 + b * 0.09 })
     const skip = (b * 2) % 3 === 1 ? 2 : 9

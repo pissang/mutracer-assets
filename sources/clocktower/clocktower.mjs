@@ -22,7 +22,7 @@ function skyAt(t){
   return a.map((x,j)=>x+(b[j]-x)*u)
 }
 
-export function setup({THREE:T,load,noise=false}){
+export async function setup({THREE:T,load,noise=false,progress}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42.554175,16/9,.04,90)
   const V=(...a)=>new T.Vector3(...a), Z=V(0,0,1),Y=V(0,1,0)
   const polar=(r,a,z=0)=>[r*cos(a),r*sin(a),z]
@@ -39,6 +39,7 @@ export function setup({THREE:T,load,noise=false}){
     m.name=name;m.userData.mutracerBevelSize=bevel
     return m
   }
+  await progress?.(0, 'Preparing metal finishes')
   const metals={},ready=[]
   for(const [name,[r,g,b,source]] of Object.entries(finishes)){
     const dark=r<.15
@@ -150,6 +151,7 @@ export function setup({THREE:T,load,noise=false}){
   const [great,axle,low,driven,upper,barrel,escape]=wheels
   hob(great,60,5.5,.87,.716,steel)
   web(great)
+  await progress?.(0.06, 'Cutting gears')
   for(const [m,r,w,z,h] of [[iron,4.91,.42,0,.7],[bronze,4.711,.101,.322,.131],
       [gold,5.197,.501,.368,.109],[bronze,5.201,.046,.428,.031],[blue,5.138,.02,.421,.011],
       [bronze,4.77,.039,.419,.041],[ink,4.826,.022,.421,.009],[gold,4.676,.041,.356,.108]])
@@ -216,6 +218,7 @@ export function setup({THREE:T,load,noise=false}){
   const spider=group(escape,'Escapement',[0,0,.359])
   hob(spider,45,.761,.142,.121,bronze)
   rim(spider,gold,[0,0,.046],.685,.076,.072,128)
+  await progress?.(0.22, 'Building escapement')
   for(let j=0;j<9;j++){
     const a=tau*j/9
     box(spider,bronze,polar(.38,a),.525,.059,.09,a)
@@ -263,6 +266,7 @@ export function setup({THREE:T,load,noise=false}){
   const reach=tip(0).distanceTo(stud(0))
   rod(link,steel,[0,0,0],[0,reach,0],.029)
   for(const y of [.07,reach-.32])rod(link,brass,[0,y,0],[0,y+.25,0],.044)
+  await progress?.(0.31, 'Glazing clock face')
   // Leaded glazing and chapter ring. Numerals use solid strokes, so no fonts are needed.
   const centre=[-7.45,4.49,-10.35], face=group(fixed,'Clock',centre)
   face.scale.setScalar(2.27)
@@ -337,6 +341,7 @@ export function setup({THREE:T,load,noise=false}){
   drum(piston,steel,[0,0,0],.084,.249,8)
   rod(piston,polish,[0,0,0],[1.388,0,0],.093,32)
 
+  await progress?.(0.4, 'Building the tower')
   // Stone shell, piers, leaded windows and solar gobo.
   for(const s of [-1,1]){
     box(fixed,stone,[-7.45,4.49+s*10.688,-10.46],10.6,10.95,.508)
@@ -421,6 +426,7 @@ export function setup({THREE:T,load,noise=false}){
       for(const h of [1,.86,.23])rod(bed,h===1?bronze:rail,[x-.775,h-3.66,z],[x+.775,h-3.66,z],h===1?.046:.021)
     }
   }
+  await progress?.(0.57, 'Fitting bearings and pipes')
   // Rear bearings, oil feeds and flanged copper returns.
   for(const z of [-2.65,3.53]){
     for(const s of [-1,1])box(bed,cast,[s*.43,-4.8,z],.52,9.6,.58)
@@ -525,6 +531,7 @@ export function setup({THREE:T,load,noise=false}){
   }
   belt.updateWorldMatrix(true,false)
   const beltMatrix=belt.matrixWorld.clone()
+  await progress?.(0.7, 'Assembling clockwork')
   for(const g of rigid)batch(g)
   const sky=place(scene,new T.AmbientLight()),sun=place(scene,new T.DirectionalLight())
   const lights=[sun,...lamps.map(([type,p,target,size])=>{
@@ -597,8 +604,11 @@ export function setup({THREE:T,load,noise=false}){
     lights.forEach((o,k)=>{o.color.fromArray(track,15+4*k);o.intensity=track[18+4*k]})
     if(scene.fog)scene.fog.color.copy(sky.color).multiplyScalar(.42)
   })
+  await progress?.(0.95, 'Setting clock hands')
   frame({scene,t:pad/fps})
-  return ready.length?Promise.all(ready).then(()=>({scene,camera})):{scene,camera}
+  await Promise.all(ready)
+  await progress?.(1, 'Clock ready')
+  return {scene,camera}
 }
 
 // Camera position, aim and focus at quarter-second intervals.

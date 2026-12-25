@@ -36,6 +36,7 @@ import { refine } from "./refine.js";
 import { fit } from "./field.js";
 export async function build(data, observe, edges = []) {
   const { surface, parts } = await kernel(observe, data.inspection);
+  data.progress?.(0.1, "Shaping the shell");
   const t = performance.now(),
     { main, skirt } = design(data);
   const U = 240,
@@ -94,6 +95,7 @@ export async function build(data, observe, edges = []) {
           }
         : null
     );
+  data.progress?.(0.24, "Fitting mouse buttons");
   const faces = data.bare ? null : panels(keyFace, grid, V);
 
   const lift = faces ? bridge(seat(grid.p, U, V), rails) : null;
@@ -105,6 +107,7 @@ export async function build(data, observe, edges = []) {
   }
   const edgesOfGrip = borders();
   form.border = edgesOfGrip.shell;
+  data.progress?.(0.38, "Meshing the palm rest");
   const body = data.bare
     ? surface("rubber", shell, U, V, 1, data.step, form)
     : surface("rubber", shell, 480, 384, 1, 0, form, [
@@ -166,6 +169,7 @@ export async function build(data, observe, edges = []) {
     edgesOfGrip.close(shelfSeam(gap)),
     data.bare ? null : [tip]
   );
+  data.progress?.(0.62, "Building the chassis");
   bands.forEach(({ rim, base: bottom }, i) => {
     const k = i % 2 ? V : U;
     lower(
@@ -195,6 +199,7 @@ export async function build(data, observe, edges = []) {
     if (i === 3 && !data.bare) front = port;
   });
   if (!data.bare) {
+    data.progress?.(0.78, "Fitting the scroll wheel");
     inset(surface, { edges, right }, current, data.empty);
     flange(surface, edge);
     controls(
@@ -229,7 +234,9 @@ globalThis.onmessage = async ({ data: { runtime, inspect } }) => {
     const { default: create } = await import(runtime.glue);
     const module = await create({ locateFile: () => runtime.wasm });
     const inspection = { module, edges: inspect };
-    const { parts, stats } = await build({ step: 1, inspection });
+    const report = (progress, label) => postMessage({ progress, label });
+    const { parts, stats } = await build({ step: 1, inspection, progress: report });
+    report(0.92, "Checking surfaces");
     const buffers = new Set();
     const meshes = parts.map(
       ({ m, p, n, i, u, diag, addr, shoe, source, contact, sweep }, index) => {

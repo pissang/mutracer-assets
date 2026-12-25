@@ -89,14 +89,16 @@ function noise(x, y) {
     v = y - j
   return (1 - v) * ((1 - u) * hash(i, j) + u * hash(i + 1, j)) + v * ((1 - u) * hash(i, j + 1) + u * hash(i + 1, j + 1))
 }
-function texture(T, w, h, pixel) {
+async function texture(T, w, h, pixel, report) {
   const bytes = new Uint8ClampedArray(w * h * 4)
-  for (let j = 0; j < h; j++)
+  for (let j = 0; j < h; j++) {
+    if (report && j % 64 === 0) await report(j / h)
     for (let i = 0; i < w; i++) {
       const k = 4 * ((h - j - 1) * w + i)
       bytes.set(pixel(i / w, j / h, i, j), k)
       bytes[k + 3] = 255
     }
+  }
   const map = new T.DataTexture(new Uint8Array(bytes.buffer), w, h)
   map.colorSpace = T.SRGBColorSpace
   map.magFilter = map.minFilter = T.LinearFilter
@@ -146,7 +148,8 @@ function mountainPrint(T) {
   })
 }
 
-export async function setup({ THREE: T, load }) {
+export async function setup({ THREE: T, load, progress }) {
+  await progress?.(0, 'Loading desk textures')
   const [editor, homepage, keyPrint, coast, wallNormal, wallRoughness] = await Promise.all([
     load.texture('./editor.webp'), load.texture('./desktop.webp'), load.texture('./key-legends.webp'), load.texture('./lighthouse.webp'),
     load.texture('./wall-normal.jpg'), load.texture('./wall-roughness.webp'),
@@ -211,17 +214,17 @@ export async function setup({ THREE: T, load }) {
     const path = new T.CatmullRomCurve3(points.map((v) => vec(...v)))
     return mesh(p, new T.TubeGeometry(path, segments, r, sides, false), m)
   }
-  const walnut = texture(T, 1536, 896, (x, y, i, j) => {
+  const walnut = await texture(T, 1536, 896, (x, y, i, j) => {
     const v = y + 0.009 * sin(x * 7 + y * 22) + noise(x * 4, y * 11) * 0.011
     const t = 0.46 * noise(x * 3, v * 47) + 0.32 * noise(x * 9, v * 300) + 0.17 * noise(x * 26, v * 720) + 0.1 * hash(i, j)
     return blend([38, 21, 17], [110, 72, 54], t)
-  })
+  }, u => progress?.(0.1 + 0.13 * u, 'Generating walnut grain'))
   const wood = mat(0xffffff, 0.49, 0, { map: walnut })
-  const paint = texture(T, 1536, 1024, (x, y, i, j) => {
+  const paint = await texture(T, 1536, 1024, (x, y, i, j) => {
     const t = 0.45 * noise(x * 7, y * 5) + 0.15 * noise(x * 54, y * 36) + 0.4 * hash(i, j)
     const fade = clamp(16 * Math.min(x, y, 1 - x, 1 - y))
     return blend([61, 66, 71], [80, 85, 90], 0.5 + fade * (t - 0.5))
-  })
+  }, u => progress?.(0.23 + 0.12 * u, 'Painting walls'))
   // White Plaster 02 by Rob Tuytel, Poly Haven (CC0). One repeat covers one metre.
   for (const map of [wallNormal, wallRoughness]) {
     map.colorSpace = T.NoColorSpace
@@ -238,14 +241,15 @@ export async function setup({ THREE: T, load }) {
       map: paint, normalMap: wallNormal, normalScale: new T.Vector2(0.85, 0.85), roughnessMap: wallRoughness,
     })
   }
-  const grain = texture(T, 2048, 1024, (x, y, i, j) => {
+  const grain = await texture(T, 2048, 1024, (x, y, i, j) => {
     const v = y + 0.015 * noise(5 * x, 14 * y) + 0.004 * sin(14 * x + y * 26)
     const pores = noise(92 * x, v * 850)
     const t = 0.35 * noise(4 * x, v * 24) + 0.29 * noise(11 * x, v * 138)
       + 0.18 * noise(24 * x, v * 470) + 0.18 * hash(i, j) - 0.24 * pores ** 5
     return blend([57, 36, 24], [151, 110, 78], t)
-  })
-  const finish = texture(T, 1024, 512, (x, y, i, j) => {
+  }, u => progress?.(0.35 + 0.22 * u, 'Generating oak grain'))
+  await progress?.(0.57, 'Finishing the desktop')
+  const finish = await texture(T, 1024, 512, (x, y, i, j) => {
     const pore = noise(x * 50, (y + 0.015 * noise(x * 5, y * 14)) * 390)
     const value = 168 + 52 * pore + 20 * hash(i, j)
     return [value, value, value]
@@ -308,6 +312,7 @@ export async function setup({ THREE: T, load }) {
     for (let i = 0; i < 4; i++) box(table, alloy, 65.5 + 1.47 * i, -4.32, 35.5, 1.04, 0.66, 0.15, 0.07)
     box(table, mat(0x233140, 0.5, 0, { emissive: 0x6b9dcc }), 61.65, -4.3, 35.51, 2.8, 0.43, 0.08)
   }
+  await progress?.(0.61, 'Building the study')
   studyCorner()
   function coffeeMug() {
     const cup = group(root, 'Coffee mug', -62, 0, 4)
@@ -457,7 +462,8 @@ export async function setup({ THREE: T, load }) {
   }
   memoRail()
   // Project in centimetres so the bevel doesn't stretch the weave across the pad.
-  const fabric = texture(T, 512, 512, (x, y, i, j) => {
+  await progress?.(0.67, 'Weaving desk mat')
+  const fabric = await texture(T, 512, 512, (x, y, i, j) => {
     const warp = cos(2 * PI * 64 * (x + y))
     const weft = cos(2 * PI * 96 * (x - y))
     const yarn = 3.2 * warp + 2.1 * weft + 4 * (hash(i, j) - 0.5)
@@ -517,6 +523,7 @@ export async function setup({ THREE: T, load }) {
     }
     return stamps.get(label)
   }
+  await progress?.(0.72, 'Building monitor and accessories')
   elephantGlass()
   const monitor = group(root, 'Desktop monitor', centerX, 0, 0)
   const books = group(monitor, 'Clothbound books', 0, 0, -19)
@@ -594,7 +601,7 @@ export async function setup({ THREE: T, load }) {
   const desktop = mesh(monitor, new T.PlaneGeometry(59.7, 33.58), screen(editor, 1.42), 0, screenHeight + 0.28, -11.32)
   const indicator = box(monitor, mat(0xffffff, 0.4, 0, { emissive: 0xffffff }), 29.51, screenHeight - 17.43, -11.36, 0.32, 0.071, 0.044)
   const shiftedSymbols = Object.fromEntries([..."`1234567890-=[]\\;',./"].map((ch, i) => [ch, '~!@#$%^&*()_+{}|:"<>?'[i]]))
-  function power(laptop, plate) {
+  async function power(laptop, plate) {
     const mains = group(root, 'Desk power')
     const porcelain = mat(0xe5e3df, 0.32)
     // Two crossing sets of yarns alternate over and under at each intersection.
@@ -603,7 +610,7 @@ export async function setup({ THREE: T, load }) {
       const depth = 0.42 * cos(a) * cos(b)
       return Math.max(cos(2 * a) + depth, cos(2 * b) - depth)
     }
-    const normalMap = texture(T, 128, 128, (u, v) => {
+    const normalMap = await texture(T, 128, 128, (u, v) => {
       const x = u * 4, y = -v * 4, step = 4 / 128
       const dx = weave(x - step, y) - weave(x + step, y)
       const dy = weave(x, y - step) - weave(x, y + step)
@@ -661,7 +668,7 @@ export async function setup({ THREE: T, load }) {
     cord(mains, rubber, [[51.8, 1.5, -30.6], [55, 0.76, -30.77], [59, 0.48, -31.65],
       [63.6, 0.68, -33.58], [65.8, 2.88, -35.36], [66, 5.63, -35.55]], 0.447)
   }
-  function notebook() {
+  async function notebook() {
     const laptop = group(root, 'Laptop', 59.4, 0, 10)
     laptop.rotation.y = -0.29
     const aluminum = mat(0x51525a, 0.355, 0.77)
@@ -759,7 +766,7 @@ export async function setup({ THREE: T, load }) {
         }
       }
     }
-    const holes = texture(T, 80, 700, (_, __, i, j) => {
+    const holes = await texture(T, 80, 700, (_, __, i, j) => {
       const dx = (i + (floor(j / 5) % 2) * 2) % 5 - 2
       return hypot(dx, j % 5 - 2) < 1.58 ? [2, 3, 4] : [81, 82, 90]
     })
@@ -806,9 +813,10 @@ export async function setup({ THREE: T, load }) {
     box(lid, graphite, 0, 1.118, 0.175, 30.97, 0.018, 0.006)
     rod(lid, alloy, [0, top - 0.32, 0.2], [0, top - 0.32, 0.206], 0.127)
     rod(lid, mat(0x0a1223, 0.12), [0, top - 0.32, 0.206], [0, top - 0.32, 0.21], 0.102)
-    power(laptop, plate)
+    await power(laptop, plate)
   }
-  notebook()
+  await progress?.(0.78, 'Assembling laptop')
+  await notebook()
 
   const board = group(root, 'Perforated panel', -56.5, 38, -35)
   board.scale.setScalar(0.84)
@@ -829,7 +837,8 @@ export async function setup({ THREE: T, load }) {
     }
   mesh(board, new T.ExtrudeGeometry(panel, { depth: 0.55, bevelEnabled: false, curveSegments: 4 }), ivory)
   for (const x of [-24, 24]) for (const y of [-22, 22]) rod(board, alloy, [x, y, -3 / board.scale.z], [x, y, 0.74], 0.34)
-  mesh(board, new T.PlaneGeometry(26, 28.5), mat(0xffffff, 0.86, 0, { map: mountainPrint(T) }), -8, 3.6, 0.88)
+  await progress?.(0.82, 'Printing artwork')
+  mesh(board, new T.PlaneGeometry(26, 28.5), mat(0xffffff, 0.86, 0, { map: await mountainPrint(T) }), -8, 3.6, 0.88)
   for (const x of [-17, 1]) {
     box(board, brass, x, 17.68, 1.2, 2.6, 0.83, 0.69, 0.15)
     box(board, brass, x, 18.8, 1.15, 1.22, 2.2, 0.73, 0.2)
@@ -979,6 +988,7 @@ export async function setup({ THREE: T, load }) {
     [14.725, -5.23, 5.83, 2],
   ])
     box(deck, ink, x, 0.143, z, w, 0.04, d)
+  await progress?.(0.87, 'Moulding keycaps')
   // A cylindrical dish and row-specific tilt on each moulded key.
   const profiles = new Map()
   function key(row, u, width, name, accent) {
@@ -1090,6 +1100,7 @@ export async function setup({ THREE: T, load }) {
   keyRow(5, 15.5, ['←', '↓', '→'], true)
   for (const x of [13.8, 14.7])
     rod(deck, x === 13.8 ? mat(0x192421, 0.25, 0, { emissive: 0x337ccc }) : black, [x, 0.14, 1.43], [x, 0.19, 1.43], 0.122)
+  await progress?.(0.93, 'Shaping the mouse')
   buildMouse()
   function buildMouse() {
     const mouse = new T.Group()
@@ -1360,6 +1371,7 @@ export async function setup({ THREE: T, load }) {
     moveLid(lid)
   })
   frame({ camera })
+  await progress?.(1, 'Desk ready')
   return { scene, camera, setLighting }
 }
 

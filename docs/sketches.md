@@ -4,10 +4,10 @@ A sketch is one ES module that builds a Three.js scene in code. Open it in
 the [MuTracer viewer](https://mutracer.meimu-studio.com) to use its cameras,
 controls, click interactions and animation timeline. Portable sketches also
 render stills and videos with [`mutracer-node`](https://github.com/pissang/mutracer/tree/dev/cli).
-[USD BRep sketches](./usd-brep.md) require the web viewer.
+[USD BRep sketches](./usd-brep.md) run in the web viewer and in the native viewer’s approved catalog.
 
 Start from [sketch-template.mjs](./sketch-template.mjs). Its lamp, camera views,
-spinning statue and click-to-drop balls show every part described below.
+spinning statue and click-to-drop balls show how to use controls and behavior.
 [Night Desk](../sources/night-desk/night-desk.mjs) is a full example.
 The complete reference is MuTracer's
 [sketch guide](https://github.com/pissang/mutracer/blob/dev/docs/sketches.md).
@@ -56,7 +56,7 @@ viewer shows no timeline, and `frame` always gets `t = 0`. Leave it out when
 nothing moves over time; use controls for the different states instead. The CLI uses every field; see its
 [output schema](https://github.com/pissang/mutracer/blob/dev/native/cli/schema/shot.md#output-and-animation).
 
-### `setup({THREE, load, mutracer, rng})`
+### `setup({THREE, load, mutracer, rng, progress})`
 
 Build everything the picture needs and return `{scene, camera}`. The camera
 can be perspective or orthographic.
@@ -66,6 +66,9 @@ can be perspective or orthographic.
   `load.materialX(path | {source: xml})` resolve paths relative to the
   module and return promises.
 - `rng()`: repeatable random numbers in [0, 1). Never use `Math.random`.
+- For long builds, call `await progress?.(completed / total, 'Building walls')`
+  between batches so the viewer can repaint. Report a fraction from 0 to 1
+  for the whole setup. The label is optional. Use `?.` for older viewers and the CLI.
 
 ### `frame({t, frame, scene, camera, state})`
 

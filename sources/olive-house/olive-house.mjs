@@ -120,7 +120,7 @@ export function frame({ scene, camera, state, t = 0 }) {
 }
 
 // A common noise lattice drives the stone, wood and bark at different scales.
-function finishes(T, rng) {
+async function finishes(T, rng, progress) {
   const lattice = Float32Array.from({ length: 65536 }, () => rng() - 0.5)
   const at = (x, y) => lattice[(x & 255) + ((y & 255) << 8)]
   const smooth = (x) => x * x * (3 - 2 * x)
@@ -145,6 +145,7 @@ function finishes(T, rng) {
     map.needsUpdate = true
     return map
   }
+  await progress?.(0.23, 'Texturing stone')
   const stone = tile((x, y) => {
     const v = y + 0.85 * noise(x / 32, y / 24) + 0.24 * noise(x / 6, y / 4)
     const band = noise(x / 22, v * 1.7)
@@ -157,6 +158,7 @@ function finishes(T, rng) {
       (rng() < 0.062 - 0.25 * band ? 115 * rng() : 0)
     )
   }, 1024)
+  await progress?.(0.32, 'Generating wood grain')
   const grain = tile((x, y) => {
     const v = y + 2 * noise(x / 65, y / 14) + 0.15 * noise(x / 5, y / 2)
     return 184 + 65 * noise(x / 62, v / 5) + 65 * noise(x / 26, v * 1.8) + 34 * (rng() - 0.5)
@@ -166,6 +168,7 @@ function finishes(T, rng) {
     const fissure = noise(u * 1.6, y / 8)
     return 138 + 80 * noise(u / 6, y / 21) + 88 * fissure + 86 * (rng() - 0.5) - (fissure < -0.22 ? 54 : 0)
   })
+  await progress?.(0.4, 'Weaving fabrics')
   const weave = tile(
     (x, y) =>
       168 +
@@ -210,6 +213,7 @@ function finishes(T, rng) {
     cloth.userData.mutracerOpenPBR = { fuzzWeight: 0.16, fuzzColor: [0.87, 0.77, 0.62], fuzzRoughness: 0.68 }
     return cloth
   }
+  await progress?.(0.48, 'Veining marble')
   const breccia = tile((x, y) => {
     const l = noise(x / 32, y / 32),
       fine = noise(x / 3, y / 3)
@@ -555,7 +559,7 @@ function pavilion({ T, scene, m, group, mesh, box, light, rod }, sliders) {
   }
 }
 
-function interiors(kit) {
+async function interiors(kit, progress) {
   const { T, m, mesh, box, rod, light, group, turned, grid, cord } = kit
   const { black, brass, bronze, glow, walnut, linen, basalt } = m
   const paper = m.mat(0xefe6cf, 0.84),
@@ -661,8 +665,11 @@ function interiors(kit) {
     })
   }
   const room = { ...kit, paper, porcelain, lamp, vessel, bowl, carpet, drape }
+  await progress?.(0.7, 'Furnishing the living room')
   living(room)
+  await progress?.(0.75, 'Fitting the kitchen')
   galley(room)
+  await progress?.(0.78, 'Furnishing the bedroom')
   bedroom(room)
 }
 
@@ -1407,17 +1414,19 @@ function coast({ T, scene, m, mesh, box, group }, hazeLayers) {
   scene.environment = scene.background = env
 }
 
-export async function setup({ THREE: T, load, rng, mutracer }) {
+export async function setup({ THREE: T, load, rng, mutracer, progress }) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(40, 1.5, 0.025, 1000)
+  await progress?.(0, 'Loading joinery and fabrics')
   const [joinery, swatches, leaf] = await Promise.all([
     load.gltf('./joinery.glb'),
     wool(load, mutracer, T),
     load.materialX('./olive-leaf.mtlx'),
   ])
+  await progress?.(0.1, 'Sewing upholstery')
   const pads = upholstery(T)
   const lamps = [],
-    m = finishes(T, rng)
+    m = await finishes(T, rng, progress)
   m.wool = swatches
   const kit = studio(T, scene, m, pads, lamps)
   const sun = new T.DirectionalLight(0xffdbb4)
@@ -1425,11 +1434,15 @@ export async function setup({ THREE: T, load, rng, mutracer }) {
   sun.position.set(4.4, 4.5, 8.9)
   scene.add(sun)
   const hazeLayers = []
+  await progress?.(0.59, 'Building the coast')
   coast(kit, hazeLayers)
   const sliders = []
+  await progress?.(0.65, 'Building the pavilion')
   pavilion(kit, sliders)
-  interiors({ ...kit, joinery: joinery.scene })
+  await interiors({ ...kit, joinery: joinery.scene }, progress)
+  await progress?.(0.84, 'Growing the olive tree')
   olive(kit, rng, leaf)
   rigs.set(scene, { sun, lamps, glow: m.glow, sliders, hazeLayers })
+  await progress?.(1, 'House ready')
   return { scene, camera }
 }

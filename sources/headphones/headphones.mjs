@@ -74,7 +74,7 @@ function surface(T, n, m, sample) {
 
 // Project interlocking courses of yarn into a periodic height field. Coordinates
 // are in stitch pitches. Keep the upper strand at crossings.
-function knitHeight(n, count) {
+async function knitHeight(n, count, progress) {
   const pitch = n / count
   const height = new Float32Array(n * n).fill(-1)
   const fibre = new Float32Array(n * n)
@@ -95,6 +95,7 @@ function knitHeight(n, count) {
   }
   const twist = Math.round(travel[steps] * 0.79) / travel[steps]
   for (let row = 0; row < count; row++) {
+    await progress?.(0.54 * row / count, 'Knitting fabric')
     const phase = tau * jitter()
     for (let k = 0; k < steps; k++) {
       const t = (tau * k) / steps
@@ -138,9 +139,10 @@ function tile(T, n, bytes) {
 }
 
 const stitches = 16
-function yarnMaps(T) {
+async function yarnMaps(T, progress) {
   const n = 1024
-  const { height, fibre } = knitHeight(n, stitches)
+  const { height, fibre } = await knitHeight(n, stitches, progress)
+  await progress?.(0.54, 'Shading yarn fibres')
   const rgb = new Uint8ClampedArray(n * n * 4),
     normal = rgb.slice(),
     rough = rgb.slice()
@@ -272,7 +274,7 @@ function forkBlade(T) {
   })
 }
 
-export async function setup({ THREE: T, load }) {
+export async function setup({ THREE: T, load, progress }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(21, 1, 1, 5000)
   const colors = []
@@ -281,13 +283,15 @@ export async function setup({ THREE: T, load }) {
     if (slot != null) colors.push({ color: mat.color, slot })
     return mat
   }
-  const knit = material('Knitted fabric', 0, 0.81, 0, yarnMaps(T))
+  const knit = material('Knitted fabric', 0, 0.81, 0, await yarnMaps(T, progress))
   knit.userData.mutracerMaterialX = await load.materialX({ source: textileSurface })
   const alloy = material('Satin aluminium', 1, 0.39, 0.9)
   const fork = material('Brushed yoke', 2, 0.32, 0.94)
+  await progress?.(0.63, 'Perforating grilles')
   const grille = material('Microperforated metal', 1, 0.36, 0.9, relief(T, true))
   const wheel = material('Knurled wheel', 3, 0.34, 0.76)
   const gasket = material('Gasket', null, 0.65, 0, { color: 0x16171c })
+  await progress?.(0.68, 'Weaving ear cushions')
   const lining = material('Acoustic scrim', null, 0.88, 0, { color: 0x25262a, ...relief(T, false) })
   const ground = material('Studio sweep', 4, 0.87)
   function mesh(parent, name, geo, mat) {
@@ -315,6 +319,7 @@ export async function setup({ THREE: T, load }) {
   }
   // Short satin stitches wrap across the binding and sink into the cushion.
   const thread = material('Binding thread', 0, 0.56)
+  await progress?.(0.72, 'Stitching seams')
   const welt = material('Cord', 0, 0.72, 0, relief(T, false))
   const stitchCount = 260
   const binding = surface(T, 12, stitchCount * 18, (a, t, j) => {
@@ -462,7 +467,9 @@ export async function setup({ THREE: T, load }) {
       mesh(dial, 'Hub', new T.CircleGeometry(5.1, 64), wheel).position.z = 3
     }
   }
+  await progress?.(0.76, 'Building left earcup')
   ear(-1)
+  await progress?.(0.84, 'Building right earcup')
   ear(1)
   function arch(a, t) {
     const b = PI * (t - 0.5),
@@ -475,6 +482,7 @@ export async function setup({ THREE: T, load }) {
       18 * t,
     ]
   }
+  await progress?.(0.92, 'Fitting headband')
   mesh(scene, 'Headband', surface(T, 80, 144, arch), knit)
   for (const sign of [-1, 1]) {
     const seam = surface(T, 12, 144, (a, t) => {
@@ -535,6 +543,7 @@ export async function setup({ THREE: T, load }) {
   const palettes = Object.values(finishes).map((row) => row.map((hex) => new T.Color(hex)))
   rigs.set(scene, { colors, palettes })
   frame({ scene, camera, state: { view: 0, finish: 0 } })
+  await progress?.(1, 'Headphones ready')
   return { scene, camera }
 }
 

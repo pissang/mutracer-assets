@@ -42,7 +42,7 @@ export function frame({ scene, camera, state }) {
   scene.getObjectByName('Pergola').visible = !!state.shade
 }
 
-export async function setup({ THREE: T, rng, load }) {
+export async function setup({ THREE: T, rng, load, progress }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(40, 16 / 9, 0.03, 450)
   const sun = new T.PointLight()
@@ -134,6 +134,7 @@ export async function setup({ THREE: T, rng, load }) {
     material.userData.mutracerMaterialX = await load.materialX({ source })
     return material
   }
+  await progress?.(0, 'Preparing earth and plaster')
   const [earth, plaster, limestone, timber, sandstone, ceramic, slip] = await Promise.all([
     surface('Adobe', [17, 25], [201, 323], 0.53, 0.7, 0.97),
     surface('Plaster', [8, 10], [152, 192], 0.36, 0.36, 0.96),
@@ -255,6 +256,7 @@ export async function setup({ THREE: T, rng, load }) {
     }
     return { face, prism, box, finish }
   }
+  await progress?.(0.08, 'Shaping the valley')
   // A continuous wadi floor with wind-cut sandstone shelves. Sample more densely
   // near the courtyard. Faceted normals preserve the rock faces at grazing angles.
   const grid = Float32Array.from({ length: 256 * 256 }, random)
@@ -341,6 +343,7 @@ export async function setup({ THREE: T, rng, load }) {
   plain.finish()
   const rubble = batch('Talus', 0x935334, sandstone)
   const chunk = new T.DodecahedronGeometry(1).attributes.position
+  await progress?.(0.24, 'Scattering rocks')
   for (let i = 0; i < 1800; i++) {
     const key = Math.floor(rng() * columns) + Math.floor(46 + rng() * 80) * (columns + 1)
     const [x, y, z] = positions.slice(3 * key, 3 * key + 3)
@@ -363,6 +366,7 @@ export async function setup({ THREE: T, rng, load }) {
   const brick = batch('Sun-dried earth', 0xc5824c, earth),
     wood = batch('Pergola', 0x885331, timber)
   const pi = Math.PI
+  await progress?.(0.42, 'Building courtyard arches')
   // A masonry reveal wraps each opening. Slice the spandrels along the same angles.
   function arch(cx, cy, r, full, left, right, top) {
     const count = full ? 88 : 18,
@@ -445,6 +449,7 @@ export async function setup({ THREE: T, rng, load }) {
     arch(x - 1.025, 2.03, 0.77, false, x - 2.05, x, 3.94)
   }
   clay.box(-8.2, 0, -0.66, -6.7, 3.94, 0)
+  await progress?.(0.64, 'Building the cloister')
   // A transverse passage behind the cloister leads up into a second court.
   clay.box(-8.2, 0, -4.7, -4.6, 4, -4.4)
   clay.box(-2.75, 0, -4.7, -0.55, 4, -4.4)
@@ -521,6 +526,7 @@ export async function setup({ THREE: T, rng, load }) {
   for (let i = 0; i < 36; i++) cedar.box(6.84, 5.58, 0.12 + i * 0.42, 8.22, 5.77, 0.29 + i * 0.42)
   clay.box(7.02, 5.77, 0, 8.2, 6.24, 15.25)
   stone.box(6.96, 6.24, 0, 8.2, 6.32, 15.3)
+  await progress?.(0.8, 'Shaping pottery')
   // Wheel-thrown storage jars, with hollow necks, rolled rims and slip bands.
   const ware = new T.Group()
   ware.name = 'Earthenware'
@@ -620,7 +626,9 @@ export async function setup({ THREE: T, rng, load }) {
   }
   wood.box(-0.7, 5.87, -0.3, -0.45, 6.12, 24.2)
   for (let x = -8.15; x < -0.45; x += 0.49) wood.box(x, 6.36, -0.2, x + 0.195, 6.59, 24.5)
+  await progress?.(0.94, 'Assembling masonry')
   for (const finish of [clay, stone, brick, wood]) finish.finish()
 
+  await progress?.(1, 'Courtyard ready')
   return { scene, camera }
 }

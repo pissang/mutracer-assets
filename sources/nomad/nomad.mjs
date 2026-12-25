@@ -198,7 +198,7 @@ async function halite(load) {
   return load.materialX({ source })
 }
 
-function finishes(T, rng) {
+async function finishes(T, rng, progress) {
   const mat = (name, color, metalness = 0.5, roughness = 0.46, props = {}) =>
     new T.MeshStandardMaterial({ name, color, metalness, roughness, side: T.DoubleSide, vertexColors: true, ...props })
   function map(bytes, srgb = false) {
@@ -238,14 +238,15 @@ function finishes(T, rng) {
     }
     return mat(name, color, metal, 1, { normalMap: map(normals), roughnessMap: map(orm) })
   }
-  function coat(name, size, kind, enamel = [202, 85, 39]) {
+  async function coat(start, end, name, size, kind, enamel = [202, 85, 39]) {
     const foot = kind === 'foot',
       steel = kind === 'iron'
     const color = new Uint8ClampedArray(size * size * 4),
       orm = color.slice(),
       normal = color.slice(),
       height = new Float32Array(size * size)
-    for (let y = 0, k = 0; y < size; y++)
+    for (let y = 0, k = 0; y < size; y++) {
+      if (y % 64 === 0) await progress?.(start + (end - start) * y / size, name)
       for (let x = 0; x < size; x++, k++) {
         const u = (x + 0.5) / size,
           v = (y + 0.5) / size,
@@ -288,6 +289,7 @@ function finishes(T, rng) {
         color.set([r, g, b, 255], p)
         orm.set([255, rough * 255, metal * 255, 255], p)
       }
+    }
     for (let i = 0; i < height.length; i++) {
       const dx = height[((i + size - 1) % size) + floor(i / size) * size] - height[((i + 1) % size) + floor(i / size) * size]
       const dy = height[(i - size + height.length) % height.length] - height[(i + size) % height.length]
@@ -318,12 +320,13 @@ function finishes(T, rng) {
     }
     return mat('Bedded sandstone', 0xffffff, 0, 0.94, { map: map(bytes, true) })
   }
+  await progress?.(0, 'Eroding sandstone')
   return {
     cliff: sandstone(),
-    red: coat('Oxide enamel', 768, 'red'),
-    boot: coat('Salt line', 512, 'foot'),
-    iron: coat('Mill scale', 1024, 'iron'),
-    chalk: coat('Chalk enamel', 512, 'truck', [216, 207, 186]),
+    red: await coat(0.06, 0.17, 'Oxide enamel', 768, 'red'),
+    boot: await coat(0.17, 0.22, 'Salt line', 512, 'foot'),
+    iron: await coat(0.22, 0.39, 'Mill scale', 1024, 'iron'),
+    chalk: await coat(0.39, 0.43, 'Chalk enamel', 512, 'truck', [216, 207, 186]),
     lake: mat('Halite', 0xf2d6bc, 0, 0.76),
     dark: mat('Gunmetal', 0x413937, 0.72),
     black: mat('Rubber', 0x211f20, 0.07, 0.69),
@@ -832,24 +835,30 @@ function sky(T, scene) {
   scene.add(sun)
 }
 const rigs = new WeakMap()
-export async function setup({ THREE: T, rng, load }) {
+export async function setup({ THREE: T, rng, load, progress }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(52, 16 / 9, 0.05, 1500)
   const W = workshop(T, rng),
-    M = finishes(T, rng)
+    M = await finishes(T, rng, progress)
+  await progress?.(0.46, 'Preparing salt flats')
   M.lake.userData.mutracerMaterialX = await halite(load)
   sky(T, scene)
-  terrain(T, W, M, scene, rng)
+  await progress?.(0.49, 'Shaping terrain')
+  await terrain(T, W, M, scene, rng, progress)
   const body = W.group(scene, 'Recovery works')
+  await progress?.(0.8, 'Building refinery')
   refinery(W, M, body, rng)
   pickup(W, M, scene)
+  await progress?.(0.84, 'Assembling lifts')
   const lifts = [recovery(W, M, scene, body, rng, -6.14, 6, 1), recovery(W, M, scene, body, rng, 9.7, -0.54, 0.79)]
+  await progress?.(0.88, 'Fitting running gear')
   const legs = [
     [-1, 1],
     [1, -1],
     [-1, -1],
     [1, 1],
   ].map(([s, f], i) => runningGear(W, M, scene, s, f, i))
+  await progress?.(0.92, 'Joining machinery')
   W.build()
   rigs.set(scene, (t, state) => {
     const u = clamp(t / output.duration),
@@ -859,6 +868,7 @@ export async function setup({ THREE: T, rng, load }) {
     for (const lift of lifts) lift(state.lift, advance, heave)
     for (const pose of legs) pose(u, advance, heave)
   })
+  await progress?.(1, 'Machinery ready')
   return { scene, camera }
 }
 // Position, gimbal target, bank in degrees. One continuous cubic B-spline.
@@ -1315,7 +1325,7 @@ function saltCell(seed, neighbours, bounds) {
   return polygon
 }
 
-function saltLake(T, parent, material) {
+async function saltLake(T, parent, material, progress) {
   const xyz = [],
     profile = [],
     indices = []
@@ -1375,7 +1385,8 @@ function saltLake(T, parent, material) {
   const farSection = [trough, [0.042, 0.008], [0.068, 0.028], [0.15, 0.011], [0.38, 0]]
   const lower = new T.Vector3(),
     upper = lower.clone()
-  for (let i = 0; i < nx; i++)
+  for (let i = 0; i < nx; i++) {
+    if (i % 5 === 0) await progress?.(0.5 + 0.16 * i / nx, 'Fracturing the salt crust')
     for (let j = 0; j < nz; j++) {
       const seed = seeds[i][j],
         [cx, cz] = seed
@@ -1435,6 +1446,8 @@ function saltLake(T, parent, material) {
       }
       ranges.push([start, indices.length, lower.x, upper.x, lower.z, upper.z])
     }
+  }
+  await progress?.(0.66, 'Shaping salt ridges')
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(profile, 2))
@@ -1470,13 +1483,14 @@ function saltLake(T, parent, material) {
   return { crust, lips }
 }
 
-function terrain(T, W, M, scene, rng) {
+async function terrain(T, W, M, scene, rng, progress) {
   const g = W.group(scene, 'Pale basin'),
     { link, box, pipe, beam } = W
-  const { crust, lips } = saltLake(T, g, M.lake)
+  const { crust, lips } = await saltLake(T, g, M.lake, progress)
   const pebble = new T.IcosahedronGeometry(1, 1),
     flake = new T.IcosahedronGeometry(1, 0)
   for (let i = 0; i < 900; i++) {
+    if (i % 100 === 0) await progress?.(0.68 + 0.06 * i / 900, 'Scattering salt crystals')
     const u = rng(),
       v = rng()
     const clustered = i % 3 === 0
@@ -1507,6 +1521,7 @@ function terrain(T, W, M, scene, rng) {
       )
     }
   }
+  await progress?.(0.74, 'Building sandstone cliffs')
   // Closed indexed rings share their normals across the full escarpment.
   // Sample periodic noise at the seam and use a monotone radial profile so
   // neighbouring strata cannot fold through one another.
