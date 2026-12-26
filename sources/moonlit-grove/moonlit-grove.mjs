@@ -16,6 +16,21 @@ export const output = {
   },
 }
 
+const moods = [
+  { name: 'Night', sky: 0x152437, fill: null, key: null, mist: [0.66, 0.8, 0.94], density: 0.91, glow: 1 },
+  { name: 'Dusk', sky: 0x351f48, fill: [0x959dda, 0.96], key: [0xffa5a5, 0.88], mist: [0.84, 0.77, 0.94], density: 1.12, glow: 1.15 },
+  { name: 'Jade', sky: 0x08242a, fill: [0x83b7d3, 0.92], key: [0x9ee6ce, 0.83], mist: [0.75, 0.94, 0.89], density: 1.35, glow: 0.82 },
+  { name: 'Dawn', sky: 0x9b6854, fill: [0xadcfff, 1.68], key: [0xffba66, 2.1], mist: [0.99, 0.85, 0.63], density: 1.23, glow: 0.35 },
+]
+const slider = { type: 'number', min: 0, max: 2, step: 0.05, default: 1, transition: { duration: 0.4, ease: 'inOutSine' } }
+export const controls = {
+  mood: { type: 'choice', label: 'Mood', options: moods.map(m => m.name), default: moods[0].name },
+  fireflies: { ...slider, label: 'Fireflies', icon: 'sparkles' },
+  mist: { ...slider, label: 'Mist', icon: 'wind' },
+}
+export const ui = { layout: 'card', theme: 'dark', accent: '#ffb675' }
+const rigs = new WeakMap()
+
 const { PI, sin, cos, exp, sqrt, pow, abs, max, min } = Math
 const tau = 2 * PI
 const clamp = (t) => min(1, max(t, 0))
@@ -28,7 +43,7 @@ export async function setup({ THREE: T, rng, load, progress }) {
   camera.position.set(0, -0.042, 0.27)
   camera.lookAt(0, 0.03, 0)
   camera.userData.mutracerLens = { focusDistance: 0.248, fStop: 15.5, sensorHeight: 24 }
-  scene.background = new T.Color(0x152437)
+  scene.background = new T.Color(moods[0].sky)
   const root = new T.Group()
   root.name = 'Moonlit grove'
   root.scale.setScalar(cm)
@@ -260,15 +275,8 @@ export async function setup({ THREE: T, rng, load, progress }) {
   }
   branch.flush()
   leaves.flush()
-  oval(
-    root,
-    'Full moon',
-    mat(0xffffff, 1, { emissive: 0xb1d1ff, emissiveIntensity: 4.8 }),
-    [13.76, 15.98, -18],
-    0.7,
-    0.7,
-    0.7
-  )
+  const moon = mat(0xffffff, 1, { emissive: 0xb1d1ff, emissiveIntensity: 4.8 })
+  oval(root, 'Full moon', moon, [13.76, 15.98, -18], 0.7, 0.7, 0.7)
   await progress?.(0.48, 'Growing trees')
 
   const pick = (list) => list[Math.floor(list.length * rng())]
@@ -694,6 +702,7 @@ export async function setup({ THREE: T, rng, load, progress }) {
     const band = add(fly, 'Segment', new T.TorusGeometry(0.076, 0.0045, 5, 28), amber, 0, y, 0)
     band.rotation.x = PI / 2
   }
+  const fireLights = [], lanterns = [], fill = [], key = []
   // Positions and light dimensions here use the same centimetres as the log.
   function spot(name, color, intensity, radius, angle, softness, from, to) {
     const light = new T.SpotLight(color, intensity, 0, angle, softness)
@@ -702,6 +711,7 @@ export async function setup({ THREE: T, rng, load, progress }) {
     light.position.copy(from).multiplyScalar(cm)
     light.target.position.copy(to).multiplyScalar(cm)
     scene.add(light, light.target)
+    return light
   }
   // A small sphere lights nearby moss. The soft cone points up through the gills.
   function firefly(name, position, rotation, size, color, power, aim) {
@@ -720,7 +730,9 @@ export async function setup({ THREE: T, rng, load, progress }) {
     spill.userData.mutracerRadius = 0.089 * size * cm
     spill.position.copy(emitter).multiplyScalar(cm)
     scene.add(spill)
-    spot(name + ' light', color, power, 0.14 * size, 1.55, 0.84, emitter, aim)
+    const beam = spot(name + ' light', color, power, 0.14 * size, 1.55, 0.84, emitter, aim)
+    fireLights.push(spill, beam)
+    lanterns.push(abdomen.material)
   }
   firefly('Firefly', V(3.64, 1.86, 4.53), [0, 0, 0.63], 1, 0xff7e18, 0.041, V(4.6, 4.3, 5.25))
   firefly('Firefly by the cluster', V(-6.08, 2.47, -1.02), [0.15, -0.36, -0.84], 0.64, 0xff8b21, 0.0058, V(-5.88, 3.43, -0.89))
@@ -729,12 +741,15 @@ export async function setup({ THREE: T, rng, load, progress }) {
   firefly('Firefly in the moss', V(-3.42, -0.205, 2.6), [0.4, 0.66, 1.18], 0.44, 0xff9437, 0.00125, V(-3.46, 0.38, 2.89))
   firefly('Firefly by the fern', V(-7.92, 0.78, 2.22), [0.21, 0.47, -0.36], 0.43, 0xff7836, 0.00099, V(-7.59, 1.39, 2.42))
 
-  scene.add(new T.AmbientLight(0xb1ccff, 0.122))
+  const ambient = new T.AmbientLight(0xb1ccff, 0.122)
+  scene.add(ambient)
+  fill.push(ambient)
   function directional(name, color, intensity, x, y, z) {
     const light = new T.DirectionalLight(color, intensity)
     light.name = name
     light.position.set(x, y, z)
     scene.add(light)
+    return light
   }
   function area(name, color, intensity, width, height, from, to) {
     const light = new T.RectAreaLight(color, intensity, width * cm, height * cm)
@@ -742,18 +757,19 @@ export async function setup({ THREE: T, rng, load, progress }) {
     light.position.copy(from).multiplyScalar(cm)
     light.lookAt(to.clone().multiplyScalar(cm))
     scene.add(light)
+    return light
   }
-  directional('Moon', 0xb5d5ff, 3.5, 0.61, 1.3, -0.85)
-  directional('Sky', 0x90bbff, 0.59, -0.8, 1, 0.35)
-  area('Canopy opening', 0xc6dfff, 6.5, 12.5, 3.5, V(13, 6.7, -11), V())
-  area('Moonlit ridge', 0x87c8ff, 13, 8, 1.1, V(-9, 8.8, -4.6), V(-2, 4, 0))
-  area('Reflected skylight', 0xa3caff, 0.75, 16, 6.1, V(-9.2, 4.5, 11), V())
-  area('Light along the log', 0xf5efee, 4.1, 14.3, 1.4, V(-1.2, 2.3, 5.9), V(-1.2, -3, 4.7))
-  spot('Light on the moss', 0xffefcb, 0.106, 0.19, 0.56, 0.81, V(3.8, 2.3, -3.5), V(2.6, -0.7, 0.6))
-  spot('Gap in the leaves', 0xbdddff, 0.008, 0.4, 0.69, 0.81, V(-4.1, 2.7, -1.4), V(-5.6, 0.5, 1.1))
-  spot('Through the ferns', 0x8dd4ff, 0.086, 0.36, 0.62, 0.92, V(9, 3.3, -3.1), V(6, -1.2, 0.2))
-  spot('Through the oak', 0xc3d8ff, 3.4, 5.5, 0.48, 0.96, V(48, 67, -72), V(11, -7, -14))
-  spot('Moonbeam', 0xa7d8ff, 26, 1.2, 0.057, 0.89, V(45, 54, -73), V(12, -5, -20))
+  key.push(directional('Moon', 0xb5d5ff, 3.5, 0.61, 1.3, -0.85))
+  fill.push(directional('Sky', 0x90bbff, 0.59, -0.8, 1, 0.35))
+  key.push(area('Canopy opening', 0xc6dfff, 6.5, 12.5, 3.5, V(13, 6.7, -11), V()))
+  fill.push(area('Moonlit ridge', 0x87c8ff, 13, 8, 1.1, V(-9, 8.8, -4.6), V(-2, 4, 0)))
+  fill.push(area('Reflected skylight', 0xa3caff, 0.75, 16, 6.1, V(-9.2, 4.5, 11), V()))
+  fill.push(area('Light along the log', 0xf5efee, 4.1, 14.3, 1.4, V(-1.2, 2.3, 5.9), V(-1.2, -3, 4.7)))
+  key.push(spot('Light on the moss', 0xffefcb, 0.106, 0.19, 0.56, 0.81, V(3.8, 2.3, -3.5), V(2.6, -0.7, 0.6)))
+  fill.push(spot('Gap in the leaves', 0xbdddff, 0.008, 0.4, 0.69, 0.81, V(-4.1, 2.7, -1.4), V(-5.6, 0.5, 1.1)))
+  key.push(spot('Through the ferns', 0x8dd4ff, 0.086, 0.36, 0.62, 0.92, V(9, 3.3, -3.1), V(6, -1.2, 0.2)))
+  key.push(spot('Through the oak', 0xc3d8ff, 3.4, 5.5, 0.48, 0.96, V(48, 67, -72), V(11, -7, -14)))
+  key.push(spot('Moonbeam', 0xa7d8ff, 26, 1.2, 0.057, 0.89, V(45, 54, -73), V(12, -5, -20)))
   // Only the luminous tips resolve in the distant canopy.
   const ember = mat(0x593510, 0.5, { emissive: 0xffaf3d, emissiveIntensity: 4.2 })
   for (const [x, y, z, r] of [
@@ -768,14 +784,44 @@ export async function setup({ THREE: T, rng, load, progress }) {
   scene.userData.mutracerVolumes = [
     {
       bounds: { min: [-3, -1, -2.5], max: [3, 2, -0.12] },
-      density: 0.91,
-      color: [0.66, 0.8, 0.94],
+      density: moods[0].density,
+      color: moods[0].mist,
       anisotropy: 0.54,
       noise: { size: [0.47, 0.23, 0.4], coverage: 0.6, warp: 0.15, octaves: 2 },
       edgeFade: 0.08,
     },
   ]
+  const capture = light => ({ light, color: light.color.clone(), intensity: light.intensity })
+  rigs.set(scene, {
+    sky: scene.background, moon, moonColor: moon.emissive.clone(),
+    fill: fill.map(capture), key: key.map(capture),
+    lights: fireLights.map(light => [light, light.intensity]),
+    tips: [...lanterns, ember].map(material => [material, material.emissiveIntensity]),
+  })
   return { scene, camera }
 }
 
-export function frame() {}
+// Always start from the authored lights, even if a slider is interrupted by a preset change.
+function relight(group, palette) {
+  for (const { light, color, intensity } of group) {
+    if (palette) light.color.setHex(palette[0]).lerp(color, 0.16)
+    else light.color.copy(color)
+    light.intensity = intensity * (palette?.[1] ?? 1)
+  }
+}
+
+export function frame({ scene, state }) {
+  const { sky, moon, moonColor, fill, key, lights, tips } = rigs.get(scene)
+  const mood = moods[state.mood]
+  scene.background = sky.setHex(mood.sky)
+  relight(fill, mood.fill)
+  relight(key, mood.key)
+  if (mood.key) moon.emissive.setHex(mood.key[0])
+  else moon.emissive.copy(moonColor)
+  const volume = scene.userData.mutracerVolumes[0]
+  volume.color = mood.mist
+  volume.density = mood.density * state.mist
+  const gain = mood.glow * state.fireflies
+  for (const [light, intensity] of lights) light.intensity = intensity * gain
+  for (const [material, intensity] of tips) material.emissiveIntensity = intensity * gain
+}
