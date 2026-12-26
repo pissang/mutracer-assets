@@ -632,15 +632,10 @@ export async function setup({ THREE: T, rng, load, progress }) {
   root.add(beads)
   await progress?.(0.91, 'Catching dew')
 
+  // All five fireflies share their geometry. Each has a separate luminous abdomen.
   const fly = new T.Group()
-  fly.name = 'Firefly'
-  root.add(fly)
-  fly.position.set(3.64, 1.86, 4.53)
-  fly.rotation.z = 0.63
   const lantern = (await load.gltf('./lantern.glb')).scene.getObjectByName('lantern')
   lantern.scale.setScalar(100)
-  lantern.material = mat(0xfcab37, 0.3, { emissive: 0xffaf36, emissiveIntensity: 14 })
-  fly.add(lantern)
   const chitin = mat(0x241004, 0.26)
   oval(fly, 'Thorax', chitin, [0, 0.22, 0], 0.077, 0.119, 0.074)
   oval(fly, 'Head', chitin, [0, 0.348, 0], 0.069, 0.066, 0.062)
@@ -699,56 +694,77 @@ export async function setup({ THREE: T, rng, load, progress }) {
     const band = add(fly, 'Segment', new T.TorusGeometry(0.076, 0.0045, 5, 28), amber, 0, y, 0)
     band.rotation.x = PI / 2
   }
-  const glow = new T.SpotLight(0xff7e18, 0.041, 0, 1.55, 0.84)
-  glow.target.position.set(0.046, 0.043, 0.0525)
-  scene.add(glow.target)
-  glow.userData.mutracerRadius = 0.0014
-  glow.name = 'Lantern light'
-  glow.position.copy(fly.position).add(V(0.045, 0.092, -0.216)).multiplyScalar(cm)
-  scene.add(glow)
+  // Positions and light dimensions here use the same centimetres as the log.
+  function spot(name, color, intensity, radius, angle, softness, from, to) {
+    const light = new T.SpotLight(color, intensity, 0, angle, softness)
+    light.name = name
+    light.userData.mutracerRadius = radius * cm
+    light.position.copy(from).multiplyScalar(cm)
+    light.target.position.copy(to).multiplyScalar(cm)
+    scene.add(light, light.target)
+  }
+  // A small sphere lights nearby moss. The soft cone points up through the gills.
+  function firefly(name, position, rotation, size, color, power, aim) {
+    const insect = fly.clone()
+    insect.name = name
+    insect.position.copy(position)
+    insect.rotation.set(...rotation)
+    insect.scale.setScalar(size)
+    const abdomen = lantern.clone()
+    abdomen.material = mat(0xfcab37, 0.3, { emissive: color, emissiveIntensity: 18 * size })
+    insect.add(abdomen)
+    root.add(insect)
+    const emitter = position.clone().addScaledVector(V(0.045, 0.092, -0.216), size)
+    const spill = new T.PointLight(color, 94)
+    spill.name = name + ' spill'
+    spill.userData.mutracerRadius = 0.089 * size * cm
+    spill.position.copy(emitter).multiplyScalar(cm)
+    scene.add(spill)
+    spot(name + ' light', color, power, 0.14 * size, 1.55, 0.84, emitter, aim)
+  }
+  firefly('Firefly', V(3.64, 1.86, 4.53), [0, 0, 0.63], 1, 0xff7e18, 0.041, V(4.6, 4.3, 5.25))
+  firefly('Firefly by the cluster', V(-6.08, 2.47, -1.02), [0.15, -0.36, -0.84], 0.64, 0xff8b21, 0.0058, V(-5.88, 3.43, -0.89))
+  firefly('Firefly behind the log', V(3.03, 0.66, -4.92), [0.32, -0.83, 0.37], 0.5, 0xff8229, 0.00127, V(3.18, 1.35, -4.82))
 
-  scene.add(new T.AmbientLight(0xc6dcff, 0.155))
-  const moon = new T.DirectionalLight(0xb5d5ff, 3.5)
-  moon.name = 'Moon shafts'
-  moon.position.set(0.61, 1.3, -0.85)
-  scene.add(moon)
-  const rim = new T.RectAreaLight(0xc6dfff, 6.5, 0.125, 0.035)
-  rim.name = 'Canopy opening'
-  rim.position.set(0.13, 0.067, -0.11)
-  rim.lookAt(0, 0, 0)
-  scene.add(rim)
-  const glint = new T.SpotLight(0xffefcb, 0.106, 0, 0.56, 0.81)
-  glint.name = 'Light on the moss'
-  glint.userData.mutracerRadius = 0.0019
-  glint.position.set(0.038, 0.023, -0.035)
-  glint.target.position.set(0.026, -0.007, 0.006)
-  scene.add(glint, glint.target)
-  const dapple = new T.SpotLight(0xbdddff, 0.008, 0, 0.69, 0.81)
-  dapple.name = 'Gap in the leaves'
-  dapple.userData.mutracerRadius = 0.004
-  dapple.position.set(-0.041, 0.027, -0.014)
-  dapple.target.position.set(-0.056, 0.005, 0.011)
-  scene.add(dapple, dapple.target)
-  const fill = new T.RectAreaLight(0xcadfff, 1.04, 0.16, 0.061)
-  fill.name = 'Reflected skylight'
-  fill.position.set(-0.092, 0.045, 0.11)
-  fill.lookAt(0, 0, 0)
-  scene.add(fill)
-  const sidelight = new T.RectAreaLight(0xfff5dc, 4.5, 0.143, 0.014)
-  sidelight.name = 'Light along the log'
-  sidelight.position.set(-0.012, 0.023, 0.059)
-  sidelight.lookAt(-0.012, -0.03, 0.047)
-  scene.add(sidelight)
-  const shafts = new T.SpotLight(0xc0d9ff, 5.4, 0, 0.48, 0.96)
-  shafts.name = 'Shafts through the oak'
-  shafts.userData.mutracerRadius = 0.055
-  shafts.position.set(0.48, 0.67, -0.72)
-  shafts.target.position.set(0.11, -0.07, -0.14)
-  scene.add(shafts, shafts.target)
-  const sky = new T.DirectionalLight(0x9dbdff, 0.72)
-  sky.name = 'Sky'
-  sky.position.set(-0.8, 1, 0.35)
-  scene.add(sky)
+  firefly('Firefly in the moss', V(-3.42, -0.205, 2.6), [0.4, 0.66, 1.18], 0.44, 0xff9437, 0.00125, V(-3.46, 0.38, 2.89))
+  firefly('Firefly by the fern', V(-7.92, 0.78, 2.22), [0.21, 0.47, -0.36], 0.43, 0xff7836, 0.00099, V(-7.59, 1.39, 2.42))
+
+  scene.add(new T.AmbientLight(0xb1ccff, 0.122))
+  function directional(name, color, intensity, x, y, z) {
+    const light = new T.DirectionalLight(color, intensity)
+    light.name = name
+    light.position.set(x, y, z)
+    scene.add(light)
+  }
+  function area(name, color, intensity, width, height, from, to) {
+    const light = new T.RectAreaLight(color, intensity, width * cm, height * cm)
+    light.name = name
+    light.position.copy(from).multiplyScalar(cm)
+    light.lookAt(to.clone().multiplyScalar(cm))
+    scene.add(light)
+  }
+  directional('Moon', 0xb5d5ff, 3.5, 0.61, 1.3, -0.85)
+  directional('Sky', 0x90bbff, 0.59, -0.8, 1, 0.35)
+  area('Canopy opening', 0xc6dfff, 6.5, 12.5, 3.5, V(13, 6.7, -11), V())
+  area('Moonlit ridge', 0x87c8ff, 13, 8, 1.1, V(-9, 8.8, -4.6), V(-2, 4, 0))
+  area('Reflected skylight', 0xa3caff, 0.75, 16, 6.1, V(-9.2, 4.5, 11), V())
+  area('Light along the log', 0xf5efee, 4.1, 14.3, 1.4, V(-1.2, 2.3, 5.9), V(-1.2, -3, 4.7))
+  spot('Light on the moss', 0xffefcb, 0.106, 0.19, 0.56, 0.81, V(3.8, 2.3, -3.5), V(2.6, -0.7, 0.6))
+  spot('Gap in the leaves', 0xbdddff, 0.008, 0.4, 0.69, 0.81, V(-4.1, 2.7, -1.4), V(-5.6, 0.5, 1.1))
+  spot('Through the ferns', 0x8dd4ff, 0.086, 0.36, 0.62, 0.92, V(9, 3.3, -3.1), V(6, -1.2, 0.2))
+  spot('Through the oak', 0xc3d8ff, 3.4, 5.5, 0.48, 0.96, V(48, 67, -72), V(11, -7, -14))
+  spot('Moonbeam', 0xa7d8ff, 26, 1.2, 0.057, 0.89, V(45, 54, -73), V(12, -5, -20))
+  // Only the luminous tips resolve in the distant canopy.
+  const ember = mat(0x593510, 0.5, { emissive: 0xffaf3d, emissiveIntensity: 4.2 })
+  for (const [x, y, z, r] of [
+    [7.14, 2.64, -7, 0.039],
+    [11.64, 6.09, -17, 0.061],
+    [9.52, 5.14, -23, 0.033],
+    [-9.2, 10.55, -11, 0.039],
+    [-7.12, 16.32, -21, 0.038],
+  ]) {
+    oval(root, 'Distant firefly', ember, [x, y, z], r, r * 1.4, r)
+  }
   scene.userData.mutracerVolumes = [
     {
       bounds: { min: [-3, -1, -2.5], max: [3, 2, -0.12] },

@@ -1,6 +1,6 @@
 # Moonlit Grove · 月夜菌林
 
-A firefly lights the gills and the thin edge of a mushroom cap above a mossy log.
+Fireflies light the gills and thin edges of five mushroom caps above a mossy log.
 In the [local MuTracer viewer](../../docs/sketches.md#preview-in-the-viewer),
 open **Moonlit Grove** for a single still.
 
