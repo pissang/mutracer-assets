@@ -1,22 +1,19 @@
-# Local mouse sketches
+# Graphite mouse
 
-Keep `mutracer`, `mutracer-assets` and `mutracer-sketch-runtime` side by side.
-Install the Viewer dependencies and follow the [runtime setup](../../../mutracer-sketch-runtime/README.md).
-Include `http://127.0.0.1:3966` in the runtime’s `origins.json` array.
+The MuTracer web viewer builds this mouse locally with
+[Sculta 0.6.0](https://github.com/wrong-nebula/sculta/tree/v0.6.0)
+([MIT](https://github.com/wrong-nebula/sculta/blob/v0.6.0/LICENSE)).
+The CLI and native viewer cannot open this sketch.
 
-From the assets repository, start the local web Viewer.
+Keep `mutracer` and `mutracer-assets` side by side with their npm dependencies
+installed. From `mutracer-assets`, start the viewer.
 
 ```sh
-SKETCH_RUNTIME_URL=http://localhost:3965/ ../mutracer/node_modules/.bin/vite --config scripts/mouse-viewer.config.mjs --port 3966
+../mutracer/node_modules/.bin/vite --config scripts/mouse-viewer.config.mjs --port 3966
 ```
 
-Open the [product mouse](http://127.0.0.1:3966/#model=product) or the
-[earlier mouse](http://127.0.0.1:3966/#model=vertices). Each load builds
-the model in your browser. Parts appear progressively and the grip texture
-can arrive later. Wait for the complete model and texture before exporting.
-Switch examples to cancel. **Reset all** retries a failed load.
-
-The web catalog loads the product mouse from `mouse.mjs`, a single module
-that builds through the [hosted runtime](https://mutracer-sketch-runtime.meimu-studio.com/).
-After editing the sources, run `node scripts/bundle-mouse.mjs` and commit the
-result. The mouse is unavailable in the CLI and native viewer.
+Open the [bundled mouse](http://127.0.0.1:3966/#model=mouse) or preview
+the [product](http://127.0.0.1:3966/#model=product) and
+[earlier](http://127.0.0.1:3966/#model=vertices) versions from source.
+Parts appear progressively. Wait for the grip texture before exporting.
+Switch examples to cancel or use **Reset all** to retry.

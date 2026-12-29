@@ -1,4 +1,3 @@
-import { remote } from "../client/index.js";
 import { studio, materials, append } from "./studio.js";
 import { applyGrip } from "./apply.js";
 import { tune } from "./product/tune.js";
@@ -28,11 +27,11 @@ function grip(worker, signal) {
 
 // createWorker starts the grip texture worker; bundles pass an inline worker.
 export async function setup(
-  { THREE: T, signal, changed, fail, progress },
+  { THREE: T, load, signal, changed, fail, progress },
   variant,
-  url,
   createWorker = textureWorker
 ) {
+  if (!load?.sculta) throw Error("Open this sketch in a MuTracer web viewer with Sculta support.");
   const plan = variant === "product" ? productPlan : verticesPlan;
   for (const name of ["mouse-batch", "mouse-geometry", "mouse-textured"])
     performance.clearMarks(name);
@@ -42,9 +41,7 @@ export async function setup(
   let result, mats, body;
   const image = grip(createWorker(variant), signal);
   progress?.(0.2, "Waiting for the first mouse parts");
-  const model = remote(jobs, {
-    url,
-    signal,
+  const model = load.sculta(jobs, {
     onBatch(batch, t, last) {
       if (signal.aborted) return;
       const initial = !result;
